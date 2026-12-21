@@ -1,0 +1,4 @@
+Spider robot(quad robot, quadruped)-MG90 by regishsu on Thingiverse: https://www.thingiverse.com/thing:2204279
+
+Summary:
+If you find my design interesting, you could make a small donation:http://paypal.me/RegisHsusome of friends are asking about the MG90 servers, I have made it and share them here.Enjoy. (For SG90, http://www.thingiverse.com/thing:1009659)Print parts list:tibia-f x 2tibia-b x 2coxa-f x 2coxa-b x 2femur x 4hinge x 8body-u x 1body-m x 1body-d x 1Please refer to my blog for detail assemble process.http://regishsu.blogspot.tw/2016/09/fighter-spider-1xx.htmlvideo：https://youtu.be/KdMkPrhLNeAInstruction：https://www.instructables.com/id/DIY-Spider-RobotQuad-robot-Quadruped/
