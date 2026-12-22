@@ -79,7 +79,7 @@
     \fill[accent] (busNode) circle (3.2pt);
 
     % ---- Top Rail: Servo Power ----
-    \node[regbox] (ubec) at (9.2, 5.5) {\textbf{UBEC (5\,A)}\\5\,V or 6\,V out};
+    \node[regbox] (ubec) at (9.2, 5.5) {\textbf{XL4015 (5\,A)}\\5\,V or 6\,V out};
     \draw[pwr] (busNode) |- (ubec.west);
     \gndsymbol{9.2}{4.88}
 
@@ -97,7 +97,7 @@
     \gndsymbol{14.25}{4.88}
 
     % ---- Middle Rail: Logic Power ----
-    \node[logicbox] (buck) at (9.2, 2.2) {\textbf{Mini-360 (2\,A)}\\5\,V out};
+    \node[logicbox] (buck) at (9.2, 2.2) {\textbf{Mini-360 / MP1584}\\5\,V out (logic)};
     \draw[pwr] (busNode) |- (buck.west);
     \gndsymbol{9.2}{1.58}
 

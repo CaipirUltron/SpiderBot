@@ -3,7 +3,10 @@ project(spider_quadruped_docs NONE)
 
 find_program(PDFLATEX pdflatex REQUIRED)
 
-# LaTeX source files in the project root
+# Directory containing LaTeX sources and final compiled PDFs
+set(DIAGRAMS_DIR "${CMAKE_SOURCE_DIR}/docs/diagrams")
+
+# LaTeX source files inside docs/diagrams/
 set(TEX_FILES
     electrical_connection_diagrams.tex
     kinematic_diagrams_body_4_legs_and_single_leg.tex
@@ -20,50 +23,51 @@ set(EXTRA_CLEAN_FILES "")
 
 foreach(TEX_FILE ${TEX_FILES})
     get_filename_component(BASE_NAME "${TEX_FILE}" NAME_WE)
-    set(SRC_PATH "${CMAKE_SOURCE_DIR}/${TEX_FILE}")
+    set(SRC_PATH "${DIAGRAMS_DIR}/${TEX_FILE}")
     set(BUILD_PDF_PATH "${CMAKE_BINARY_DIR}/${BASE_NAME}.pdf")
-    set(ROOT_PDF_PATH "${CMAKE_SOURCE_DIR}/${BASE_NAME}.pdf")
+    set(OUT_PDF_PATH "${DIAGRAMS_DIR}/${BASE_NAME}.pdf")
 
     add_custom_command(
-        OUTPUT "${ROOT_PDF_PATH}"
+        OUTPUT "${OUT_PDF_PATH}"
         COMMAND "${PDFLATEX}" -interaction=nonstopmode -halt-on-error
                 -output-directory=${CMAKE_BINARY_DIR} ${SRC_PATH}
         COMMAND "${PDFLATEX}" -interaction=nonstopmode -halt-on-error
                 -output-directory=${CMAKE_BINARY_DIR} ${SRC_PATH}
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${BUILD_PDF_PATH}" "${ROOT_PDF_PATH}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${BUILD_PDF_PATH}" "${OUT_PDF_PATH}"
         DEPENDS "${SRC_PATH}"
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
-        COMMENT "Compiling ${TEX_FILE} -> ${BASE_NAME}.pdf (artifacts in build/)"
+        COMMENT "Compiling docs/diagrams/${TEX_FILE} -> docs/diagrams/${BASE_NAME}.pdf (artifacts in build/)"
         VERBATIM
     )
 
-    list(APPEND PDF_OUTPUTS "${ROOT_PDF_PATH}")
+    list(APPEND PDF_OUTPUTS "${OUT_PDF_PATH}")
 
-    # Register artifacts in BOTH build/ and project root for `make clean`
+    # Register artifacts in build/, docs/diagrams/, and project root for `make clean`
     foreach(EXT ${LATEX_JUNK_EXTS})
         list(APPEND EXTRA_CLEAN_FILES
             "${CMAKE_BINARY_DIR}/${BASE_NAME}.${EXT}"
+            "${DIAGRAMS_DIR}/${BASE_NAME}.${EXT}"
             "${CMAKE_SOURCE_DIR}/${BASE_NAME}.${EXT}"
         )
     endforeach()
 endforeach()
 
-# Default target: builds all LaTeX PDFs inside build/
+# Default target: builds all LaTeX PDFs into docs/diagrams/
 add_custom_target(latex_docs ALL
     DEPENDS ${PDF_OUTPUTS}
 )
 
-# Hook root + build LaTeX artifacts into the built-in `make clean` target
+# Hook build/ + docs/diagrams/ + root LaTeX artifacts into built-in `make clean`
 set_directory_properties(PROPERTIES
     ADDITIONAL_CLEAN_FILES "${EXTRA_CLEAN_FILES}"
 )
 
-# Extra target `make clean-all`: removes any stray LaTeX/TeXstudio junk in root and build/
+# Extra target `make clean-all`: removes any stray LaTeX/TeXstudio junk in build/, docs/diagrams/, and root
 add_custom_target(clean-all
-    COMMAND ${CMAKE_COMMAND} -E echo "Cleaning LaTeX artifacts in build/ and project root..."
+    COMMAND ${CMAKE_COMMAND} -E echo "Cleaning LaTeX artifacts in build/, docs/diagrams/, and project root..."
     COMMAND ${CMAKE_COMMAND} -E rm -f ${EXTRA_CLEAN_FILES}
-    COMMAND sh -c "rm -f '${CMAKE_SOURCE_DIR}'/*.aux '${CMAKE_SOURCE_DIR}'/*.log '${CMAKE_SOURCE_DIR}'/*.out '${CMAKE_SOURCE_DIR}'/*.toc '${CMAKE_SOURCE_DIR}'/*.fls '${CMAKE_SOURCE_DIR}'/*.fdb_latexmk '${CMAKE_SOURCE_DIR}'/*.synctex.gz '${CMAKE_SOURCE_DIR}'/*'synctex(busy)' '${CMAKE_SOURCE_DIR}'/*.bbl '${CMAKE_SOURCE_DIR}'/*.blg '${CMAKE_SOURCE_DIR}'/*.nav '${CMAKE_SOURCE_DIR}'/*.snm '${CMAKE_SOURCE_DIR}'/*.vrb"
-    COMMAND sh -c "rm -f '${CMAKE_BINARY_DIR}'/*.aux '${CMAKE_BINARY_DIR}'/*.log '${CMAKE_BINARY_DIR}'/*.out '${CMAKE_BINARY_DIR}'/*.toc '${CMAKE_BINARY_DIR}'/*.fls '${CMAKE_BINARY_DIR}'/*.fdb_latexmk '${CMAKE_BINARY_DIR}'/*.synctex.gz '${CMAKE_BINARY_DIR}'/*'synctex(busy)' '${CMAKE_BINARY_DIR}'/*.pdf"
-    COMMENT "Removing all LaTeX compilation artifacts from build/ and project root"
+    COMMAND sh -c "for d in '${CMAKE_SOURCE_DIR}' '${DIAGRAMS_DIR}' '${CMAKE_BINARY_DIR}'; do rm -f \"$d\"/*.aux \"$d\"/*.log \"$d\"/*.out \"$d\"/*.toc \"$d\"/*.fls \"$d\"/*.fdb_latexmk \"$d\"/*.synctex.gz \"$d\"/*'synctex(busy)' \"$d\"/*.bbl \"$d\"/*.blg \"$d\"/*.nav \"$d\"/*.snm \"$d\"/*.vrb; done"
+    COMMAND sh -c "rm -f '${CMAKE_BINARY_DIR}'/*.pdf '${DIAGRAMS_DIR}'/*.pdf"
+    COMMENT "Removing all LaTeX compilation artifacts from build/, docs/diagrams/, and project root"
     VERBATIM
 )

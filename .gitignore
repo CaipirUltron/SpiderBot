@@ -1,7 +1,7 @@
 # CMake & LaTeX build directory
 build/
 
-# Stray LaTeX / TeXstudio compilation artifacts in project root
+# Compiled PDFs and stray LaTeX / TeXstudio artifacts in root and docs/diagrams/
 /*.aux
 /*.log
 /*.out
@@ -21,6 +21,20 @@ build/
 /*.ilg
 /*.ind
 /*.pdf
+docs/diagrams/*.aux
+docs/diagrams/*.log
+docs/diagrams/*.out
+docs/diagrams/*.toc
+docs/diagrams/*.fls
+docs/diagrams/*.fdb_latexmk
+docs/diagrams/*.synctex.gz
+docs/diagrams/*.synctex(busy)
+docs/diagrams/*.bbl
+docs/diagrams/*.blg
+docs/diagrams/*.nav
+docs/diagrams/*.snm
+docs/diagrams/*.vrb
+docs/diagrams/*.pdf
 
 # Generated plots from STL hole-detection script
 scripts/plots/
