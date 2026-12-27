@@ -1,0 +1,45 @@
+# CMake & LaTeX build directory
+build/
+
+# Stray LaTeX / TeXstudio compilation artifacts in project root
+/*.aux
+/*.log
+/*.out
+/*.toc
+/*.fls
+/*.fdb_latexmk
+/*.synctex.gz
+/*.synctex(busy)
+/*.bbl
+/*.blg
+/*.nav
+/*.snm
+/*.vrb
+/*.lof
+/*.lot
+/*.idx
+/*.ilg
+/*.ind
+/*.pdf
+
+# Generated plots from STL hole-detection script
+scripts/plots/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# PlatformIO / firmware (future)
+.pio/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/

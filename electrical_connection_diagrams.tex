@@ -1,0 +1,284 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, margin=1.6cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, calc, positioning}
+
+\definecolor{primary}{RGB}{15, 76, 129}
+\definecolor{accent}{RGB}{192, 57, 43}
+\definecolor{logic}{RGB}{22, 128, 92}
+\definecolor{amber}{RGB}{185, 110, 15}
+\definecolor{muted}{RGB}{95, 105, 115}
+\definecolor{bgbox}{RGB}{244, 247, 250}
+\definecolor{bgwarn}{RGB}{253, 243, 242}
+\definecolor{bglogic}{RGB}{238, 249, 244}
+
+\pagestyle{empty}
+
+% Clean ground symbol at (#1,#2)
+\newcommand{\gndsymbol}[2]{%
+    \begin{scope}[shift={(#1,#2)}]
+        \draw[thick, black!70] (0, 0) -- (0, -0.22);
+        \draw[thick, black!70] (-0.24, -0.22) -- (0.24, -0.22);
+        \draw[thick, black!70] (-0.15, -0.32) -- (0.15, -0.32);
+        \draw[thick, black!70] (-0.07, -0.42) -- (0.07, -0.42);
+    \end{scope}
+}
+
+\begin{document}
+
+% ====================================================================
+% PAGE 1: POWER DISTRIBUTION (SINGLE SHARED CONNECTOR)
+% ====================================================================
+\begin{center}
+    {\Large\bfseries\color{primary} Electrical Diagram 1: Power Distribution}\\[4pt]
+    {\small\color{muted} Single Shared Power Connector (2$\times$ Lithium Battery Holder \textit{or} 9--12\,V External Supply)}
+\end{center}
+
+\vspace{1.2cm}
+
+\begin{center}
+\begin{tikzpicture}[
+    scale=0.92,
+    transform shape,
+    >=Latex,
+    pwr/.style={->, line width=1.6pt, accent},
+    pwrline/.style={line width=1.6pt, accent},
+    plug/.style={->, dashed, line width=1.4pt, primary},
+    logicwire/.style={->, line width=1.4pt, logic},
+    sensewire/.style={->, line width=1.3pt, amber},
+    srcbox/.style={rectangle, draw=primary, fill=bgbox, thick, rounded corners=4pt, minimum width=3.5cm, minimum height=1.35cm, align=center, font=\footnotesize},
+    connbox/.style={rectangle, draw=accent, fill=white, line width=1.5pt, rounded corners=4pt, minimum width=2.8cm, minimum height=1.45cm, align=center, font=\footnotesize},
+    regbox/.style={rectangle, draw=accent, fill=bgwarn, thick, rounded corners=4pt, minimum width=2.9cm, minimum height=1.25cm, align=center, font=\footnotesize},
+    logicbox/.style={rectangle, draw=logic, fill=bglogic, thick, rounded corners=4pt, minimum width=2.9cm, minimum height=1.25cm, align=center, font=\footnotesize},
+    loadbox/.style={rectangle, draw=primary, fill=white, thick, rounded corners=4pt, minimum width=3.0cm, minimum height=1.25cm, align=center, font=\footnotesize}
+]
+
+    % ---- Plug-in Power Options (Left) ----
+    \node[srcbox] (holder) at (0, 5.3) {\textbf{2$\times$ Lithium Battery Holder}\\2S (7.4--8.4\,V)\\{\scriptsize(with matching plug)}};
+    \node[srcbox] (bench)  at (0, 1.9) {\textbf{External DC Supply}\\9--12\,V (3--5\,A)\\{\scriptsize(with matching plug)}};
+
+    \node[font=\footnotesize\bfseries, color=muted, fill=white, draw=black!25, rounded corners=3pt, inner sep=3pt] at (0, 3.6) {OR (plug in ONE)};
+
+    % ---- Single Shared Chassis Connector ----
+    \node[connbox] (conn) at (4.5, 3.6) {\textbf{\color{accent}Shared Power}\\\textbf{\color{accent}Connector}\\{\scriptsize XT30 or DC Jack}};
+    \gndsymbol{4.5}{2.88}
+
+    \draw[plug] (holder.east) -| ($(conn.north) + (-0.35, 0)$);
+    \draw[plug] (bench.east)  -| ($(conn.south) + (-0.35, 0)$);
+
+    % ---- Split Bus Node ----
+    \coordinate (busNode) at (6.6, 3.6);
+    \draw[pwrline] (conn.east) -- (busNode);
+    \fill[accent] (busNode) circle (3.2pt);
+
+    % ---- Top Rail: Servo Power ----
+    \node[regbox] (ubec) at (9.2, 5.5) {\textbf{UBEC (5\,A)}\\5\,V or 6\,V out};
+    \draw[pwr] (busNode) |- (ubec.west);
+    \gndsymbol{9.2}{4.88}
+
+    % 1000uF Cap
+    \coordinate (capNode) at (11.6, 5.5);
+    \draw[pwr] (ubec.east) -- (12.75, 5.5);
+    \fill[accent] (capNode) circle (2.5pt);
+    \draw[thick, accent] (capNode) -- (11.6, 4.95);
+    \draw[thick, black!80] (11.32, 4.95) -- (11.88, 4.95);
+    \draw[thick, black!80] (11.32, 4.75) .. controls (11.48, 4.85) and (11.72, 4.85) .. (11.88, 4.75);
+    \gndsymbol{11.6}{4.78}
+    \node[font=\scriptsize, color=muted, above=5pt] at (capNode) {1000\,$\mu$F};
+
+    \node[loadbox] (servos) at (14.25, 5.5) {\textbf{PCA9685 \texttt{V+}}\\12 Servos};
+    \gndsymbol{14.25}{4.88}
+
+    % ---- Middle Rail: Logic Power ----
+    \node[logicbox] (buck) at (9.2, 2.2) {\textbf{Mini-360 (2\,A)}\\5\,V out};
+    \draw[pwr] (busNode) |- (buck.west);
+    \gndsymbol{9.2}{1.58}
+
+    \node[logicbox] (esp) at (14.25, 2.2) {\textbf{ESP32-S3-CAM}\\\texttt{5V} pin in};
+    \draw[logicwire] (buck.east) -- node[above, font=\scriptsize\bfseries, color=logic] {5\,V} (esp.west);
+    \gndsymbol{14.25}{1.58}
+
+    % 3.3V Logic Out
+    \node[logicbox, minimum width=3.0cm, minimum height=1.35cm] (rail33) at (14.25, -0.8) {\textbf{3.3\,V Devices}\\PCA9685 \texttt{VCC}\\ICM-20948 \texttt{VDD}\\OLED 0.96" \texttt{VCC}};
+    \draw[logicwire] (esp.south) ++(0.9, 0) -- node[right, font=\scriptsize\bfseries, color=logic] {3.3\,V out} ($(rail33.north) + (0.9, 0)$);
+
+    % ---- Bottom: Voltage Sense Divider ----
+    \draw[sensewire] (busNode) -- (6.6, -0.7) -- (7.5, -0.7);
+
+    % 10k resistor
+    \draw[thick, amber, fill=white] (7.5, -0.88) rectangle (8.7, -0.52);
+    \node[font=\scriptsize\bfseries, color=amber, above=3pt] at (8.1, -0.52) {10\,k$\Omega$};
+
+    \coordinate (divNode) at (9.4, -0.7);
+    \draw[thick, amber] (8.7, -0.7) -- (divNode);
+    \fill[amber] (divNode) circle (2.5pt);
+
+    % 4.7k resistor to GND
+    \draw[thick, amber] (divNode) -- (9.4, -1.15);
+    \draw[thick, amber, fill=white] (9.22, -1.15) rectangle (9.58, -2.05);
+    \node[font=\scriptsize\bfseries, color=amber, left=3pt] at (9.22, -1.6) {4.7\,k$\Omega$};
+    \gndsymbol{9.4}{-2.05}
+
+    % Sense wire to ESP32 ADC
+    \draw[sensewire] (divNode) -- node[above, font=\scriptsize\bfseries, color=amber] {ADC Sense} (11.75, -0.7) -- (11.75, 1.85) -- (12.8, 1.85);
+
+\end{tikzpicture}
+\end{center}
+
+\vspace{1.0cm}
+
+% Simple, easy-to-scan key notes box
+\begin{center}
+\begin{tikzpicture}
+\node[draw=primary!30, fill=bgbox, rounded corners=5pt, inner sep=10pt, text width=15.5cm, font=\small, align=left] {
+    \textbf{\color{primary}Key Wiring Rules:}\\[4pt]
+    \begin{itemize}
+        \setlength\itemsep{3pt}
+        \item \textbf{One Shared Power Connector:} Both the 2$\times$ lithium battery holder and the 9--12\,V external supply use the same plug type, so only one source can be connected at a time (no diodes needed).
+        \item \textbf{3.3\,V Logic Only:} Power \texttt{PCA9685 VCC}, \texttt{ICM-20948 VDD}, and \texttt{OLED VCC} from the ESP32-S3 \textbf{3.3\,V} pin (never 5\,V) to protect the I2C bus.
+        \item \textbf{Star Ground:} Tie all \texttt{GND} symbols together at a single common ground point near the regulators.
+    \end{itemize}
+};
+\end{tikzpicture}
+\end{center}
+
+\newpage
+
+% ====================================================================
+% PAGE 2: SIGNALS, I2C BUS, AND 12-SERVO CONNECTIONS
+% ====================================================================
+\begin{center}
+    {\Large\bfseries\color{primary} Electrical Diagram 2: Signals, Sensors, and Servos}\\[4pt]
+    {\small\color{muted} 3.3\,V I2C Bus, Safety Enable (\texttt{OE}), and 12-Channel PCA9685 Servo Map}
+\end{center}
+
+\vspace{1.0cm}
+
+\begin{center}
+\begin{tikzpicture}[
+    scale=0.95,
+    transform shape,
+    >=Latex,
+    i2c/.style={<->, line width=1.4pt, logic},
+    ctrl/.style={->, line width=1.3pt, primary},
+    pwm/.style={->, line width=1.2pt, primary!80},
+    modbox/.style={rectangle, draw=primary, fill=bgbox, thick, rounded corners=4pt, align=center, font=\footnotesize},
+    imubox/.style={rectangle, draw=logic, fill=bglogic, thick, rounded corners=4pt, align=center, font=\footnotesize},
+    legbox/.style={rectangle, draw=primary!70, fill=white, thick, rounded corners=4pt, minimum width=4.6cm, minimum height=1.25cm, align=left, font=\scriptsize}
+]
+
+    % ---- Left Column: Camera, ESP32-S3, Offboard PC ----
+    \node[modbox, minimum width=3.3cm, minimum height=1.2cm] (cam) at (0, 5.2) {
+        \textbf{OV2640 / OV3660}\\Camera Module (DVP)
+    };
+
+    \node[modbox, minimum width=3.5cm, minimum height=3.6cm] (mcu) at (0, 1.5) {
+        \textbf{ESP32-S3-CAM}\\[6pt]
+        Core 0: Video Stream\\
+        Core 1: 50\,Hz IK + Gait\\[6pt]
+        \texttt{SDA / SCL} (3.3\,V)\\
+        \texttt{GPIO} $\rightarrow$ \texttt{OE}\\
+        \texttt{ADC} $\leftarrow$ Battery
+    };
+    \draw[<->, line width=1.3pt, primary] (cam.south) -- node[right, font=\scriptsize, color=primary] {DVP} (mcu.north);
+
+    \node[modbox, draw=muted, fill=white, dashed, minimum width=3.5cm, minimum height=1.15cm] (pc) at (0, -2.1) {
+        \textbf{Offboard ROS 2 PC}\\VIO/SLAM + Gamepad
+    };
+    \draw[<->, dashed, line width=1.2pt, muted] (mcu.south) -- node[right, font=\scriptsize, color=muted] {Wi-Fi UDP} (pc.north);
+
+    % ---- Middle Column: IMU, PCA9685 & OLED ----
+    \node[imubox, minimum width=3.4cm, minimum height=1.25cm] (imu) at (6.5, 5.0) {
+        \textbf{ICM-20948 IMU}\\
+        9-DoF $\cdot$ I2C \texttt{0x68}
+    };
+
+    \node[modbox, minimum width=3.4cm, minimum height=3.1cm] (pca) at (6.5, 1.45) {
+        \textbf{PCA9685}\\
+        16-Ch PWM (50\,Hz)\\[5pt]
+        I2C Addr: \texttt{0x40}\\
+        \texttt{VCC} = 3.3\,V\\
+        \texttt{V+} = 5\,V / 6\,V
+    };
+
+    \node[imubox, minimum width=3.4cm, minimum height=1.25cm] (oled) at (6.5, -1.9) {
+        \textbf{OLED 0.96" (SSD1306)}\\
+        128$\times$64 $\cdot$ I2C \texttt{0x3C}\\
+        {\scriptsize Eyes + Wi-Fi/Battery}
+    };
+
+    % ---- I2C Bus (Clean 3-device bus) ----
+    \coordinate (i2cNode) at (3.45, 2.15);
+    \draw[i2c] (mcu.east |- 0, 2.15) -- (pca.west |- 0, 2.15);
+    \draw[->, line width=1.4pt, logic] (i2cNode) |- (imu.west);
+    \draw[->, line width=1.4pt, logic] (i2cNode) -- (3.45, -1.9) -- (oled.west);
+    \fill[logic] (i2cNode) circle (2.8pt);
+    \node[font=\scriptsize\bfseries, color=logic, above=3pt] at (2.65, 2.2) {3.3\,V I2C};
+    \node[font=\scriptsize, color=logic, below=3pt] at (2.65, 2.1) {\texttt{SDA}, \texttt{SCL}};
+
+    % ---- Safety Cutoff Line ----
+    \draw[ctrl] (mcu.east |- 0, 0.55) -- (pca.west |- 0, 0.55);
+    \node[font=\tiny, color=primary, align=center, below=3pt] at (2.55, 0.55) {\texttt{GPIO} $\rightarrow$ \texttt{OE}\\(10\,k$\Omega$ pull-up)};
+
+    % ---- Right Column: 4 Spacious Leg Cards ----
+    \node[legbox] (leg1) at (13.3, 5.0) {
+        \textbf{\color{primary}Leg 1 -- Front-Left (FL)}\\[2pt]
+        Ch 0: Coxa $J_{1,1}$ (SG90)\\
+        \textcolor{accent}{\textbf{Ch 1: Femur $J_{1,2}$ (MG90S)}}\\
+        Ch 2: Tibia $J_{1,3}$ (SG90)
+    };
+
+    \node[legbox] (leg2) at (13.3, 2.75) {
+        \textbf{\color{primary}Leg 2 -- Front-Right (FR)}\\[2pt]
+        Ch 3: Coxa $J_{2,1}$ (SG90)\\
+        \textcolor{accent}{\textbf{Ch 4: Femur $J_{2,2}$ (MG90S)}}\\
+        Ch 5: Tibia $J_{2,3}$ (SG90)
+    };
+
+    \node[legbox] (leg3) at (13.3, 0.5) {
+        \textbf{\color{primary}Leg 3 -- Rear-Left (RL)}\\[2pt]
+        Ch 6: Coxa $J_{3,1}$ (SG90)\\
+        \textcolor{accent}{\textbf{Ch 7: Femur $J_{3,2}$ (MG90S)}}\\
+        Ch 8: Tibia $J_{3,3}$ (SG90)
+    };
+
+    \node[legbox] (leg4) at (13.3, -1.75) {
+        \textbf{\color{primary}Leg 4 -- Rear-Right (RR)}\\[2pt]
+        Ch 9: Coxa $J_{4,1}$ (SG90)\\
+        \textcolor{accent}{\textbf{Ch 10: Femur $J_{4,2}$ (MG90S)}}\\
+        Ch 11: Tibia $J_{4,3}$ (SG90)
+    };
+
+    % ---- Clean Fan-out Bus from PCA9685 ----
+    \coordinate (busX) at (10.0, 1.45);
+    \draw[line width=1.4pt, primary!80] (pca.east) -- (busX);
+    \draw[pwm] (busX) |- (leg1.west);
+    \draw[pwm] (busX) |- (leg2.west);
+    \draw[pwm] (busX) |- (leg3.west);
+    \draw[pwm] (busX) |- (leg4.west);
+    \fill[primary!80] (busX) circle (2.5pt);
+    \node[font=\tiny\bfseries, color=primary, align=center, above=6pt] at (9.1, 1.45) {50\,Hz PWM\\+ \texttt{V+} / \texttt{GND}};
+
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.8cm}
+
+\begin{center}
+\begin{tikzpicture}
+\node[draw=primary!30, fill=bgbox, rounded corners=5pt, inner sep=8pt, text width=15.5cm, font=\small, align=center] {
+    \textbf{Actuator Color Code:} \quad
+    8$\times$ \textbf{SG90} (Coxa $J_{i,1}$ \& Tibia $J_{i,3}$) \quad|\quad
+    \textcolor{accent}{\textbf{4$\times$ MG90S (Load-Bearing Femur $J_{i,2}$)}}
+};
+\end{tikzpicture}
+\end{center}
+
+\end{document}

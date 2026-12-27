@@ -1,0 +1,244 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, margin=1.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, calc, angles, quotes, positioning}
+
+\definecolor{primary}{RGB}{15, 76, 129}
+\definecolor{accent}{RGB}{192, 57, 43}
+\definecolor{muted}{RGB}{90, 100, 110}
+\definecolor{bgbox}{RGB}{244, 247, 250}
+
+\pagestyle{empty}
+
+\begin{document}
+
+\begin{center}
+    {\Large\bfseries\color{primary} 12-DoF Quadruped Spider Robot -- Kinematic Diagrams}\\[4pt]
+    {\small\color{muted} Body Frame $\mathcal{F}_B$ (CM Origin), Mounting Offsets $o_i$, and $i$-th Leg 3-DoF Geometry}
+\end{center}
+
+\vspace{0.4cm}
+
+% ====================================================================
+% DIAGRAM 1: BODY FRAME (CM) + 4 LEGS TOPOLOGY (TOP VIEW)
+% ====================================================================
+\begin{center}
+\begin{tikzpicture}[
+    scale=1.05,
+    >=Latex,
+    axis/.style={->, thick, black!80},
+    link/.style={line width=2.8pt, primary, line cap=round},
+    joint/.style={circle, draw=primary, fill=white, line width=1.2pt, minimum size=6.5pt, inner sep=0pt},
+    offset/.style={->, thick, accent, dashed},
+    refline/.style={dashed, black!45, thin}
+]
+
+    \node[font=\bfseries\small, color=primary] at (0, 4.4) {1. BODY FRAME $\mathcal{F}_B$ (CM ORIGIN) AND 4-LEG TOPOLOGY (TOP VIEW)};
+
+    % Chassis rectangle (slightly offset from CM to illustrate general o_i)
+    \draw[fill=bgbox, draw=black!60, thick, rounded corners=4pt] (-1.35, -1.15) rectangle (1.65, 1.35);
+
+    % CM Origin (F_B)
+    \coordinate (CM) at (0, 0);
+    \draw[axis, line width=1.1pt] (CM) -- (2.5, 0) node[right, font=\scriptsize\bfseries] {$x_B$ (Front)};
+    \draw[axis, line width=1.1pt] (CM) -- (0, 2.3) node[above, font=\scriptsize\bfseries] {$y_B$ (Left)};
+    \fill[black] (CM) circle (2.5pt);
+    \draw[black, thick] (CM) circle (5pt);
+    \node[font=\scriptsize\bfseries, left=6pt, fill=bgbox, inner sep=1pt] at (CM) {$\text{CM}$ ($\odot z_B$)};
+
+    % Shoulder positions (J_{i,1})
+    \coordinate (S1) at (1.35,  1.05);  % i=1 FL (+45 deg)
+    \coordinate (S2) at (1.35, -0.85);  % i=2 FR (-45 deg)
+    \coordinate (S3) at (-1.05, 1.05);  % i=3 RL (+135 deg)
+    \coordinate (S4) at (-1.05,-0.85);  % i=4 RR (-135 deg)
+
+    % Draw each leg in top view
+    \foreach \S/\psiAng/\qOne/\idx/\lbl in {
+        S1/45/12/1/FL,
+        S2/-45/-12/2/FR,
+        S3/135/-12/3/RL,
+        S4/-135/12/4/RR
+    }{
+        % Offset vector o_i from CM to J_{i,1}
+        \draw[offset] (CM) -- (\S);
+
+        % Local x_{0,i} reference line at psi_i
+        \draw[refline] (\S) -- ++(\psiAng:1.45);
+
+        % Leg projection along psi_i + q_{i,1}
+        \pgfmathsetmacro{\totAng}{\psiAng + \qOne}
+        \pgfmathsetmacro{\perpAng}{\totAng + 90}
+        \coordinate (J2_\idx) at ($ (\S) + (\totAng:0.95) $);
+        \coordinate (J3_\idx) at ($ (J2_\idx) + (\totAng:1.05) $);
+        \coordinate (P_\idx)  at ($ (J3_\idx) + (\totAng:0.45) $);
+
+        % Links
+        \draw[link] (\S) -- (J2_\idx) -- (J3_\idx) -- (P_\idx);
+
+        % Parallel horizontal pitch axes for J_{i,2} and J_{i,3}
+        \draw[accent, thick] ($ (J2_\idx) + (\perpAng:-0.32) $) -- ($ (J2_\idx) + (\perpAng:0.32) $);
+        \draw[accent, thick] ($ (J3_\idx) + (\perpAng:-0.32) $) -- ($ (J3_\idx) + (\perpAng:0.32) $);
+
+        % Joints and foot tip
+        \node[joint] at (\S) {};
+        \node[joint] at (J2_\idx) {};
+        \node[joint] at (J3_\idx) {};
+        \fill[accent] (P_\idx) circle (2.8pt);
+
+        % Foot label
+        \node[font=\scriptsize, color=accent] at ($ (P_\idx) + (\totAng:0.58) $) {$p_{\idx}$ (\lbl)};
+    }
+
+    % Labels for offset vectors o_i
+    \node[font=\scriptsize, color=accent, above left=0pt]  at ($ (CM)!0.55!(S1) $) {$o_1$};
+    \node[font=\scriptsize, color=accent, below left=0pt]  at ($ (CM)!0.55!(S2) $) {$o_2$};
+    \node[font=\scriptsize, color=accent, above right=0pt] at ($ (CM)!0.55!(S3) $) {$o_3$};
+    \node[font=\scriptsize, color=accent, below right=0pt] at ($ (CM)!0.55!(S4) $) {$o_4$};
+
+    % Mounting angle psi_1 illustration
+    \draw[refline] (S1) -- ++(0:1.1);
+    \draw[->, primary, thin] ($ (S1) + (0:0.65) $) arc (0:45:0.65);
+    \node[font=\tiny, color=primary] at ($ (S1) + (22:0.88) $) {$\psi_1$};
+
+    % Legend (placed cleanly below p_2 and p_4 labels)
+    \node[font=\scriptsize, color=muted, align=center, draw=black!20, fill=bgbox, inner sep=4pt] at (0, -4.35) {
+        $p_i(q_i) = o_i + R_z(\psi_i)\,p_i^{(0)}(q_i)$ \quad|\quad Red bars: horizontal pitch axes of $J_{i,2}, J_{i,3}$
+    };
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.8cm}
+
+% ====================================================================
+% DIAGRAM 2: SINGLE i-TH LEG (SIDE VIEW & TOP VIEW)
+% ====================================================================
+\begin{center}
+\begin{tikzpicture}[
+    scale=0.95,
+    >=Latex,
+    axis/.style={->, thick, black!75},
+    link/.style={line width=3.0pt, primary, line cap=round},
+    joint/.style={circle, draw=primary, fill=white, line width=1.4pt, minimum size=7.5pt, inner sep=0pt},
+    refline/.style={dashed, black!55, line width=0.85pt},
+    ang/.style={->, accent, thick},
+    dim/.style={<->, muted, thin}
+]
+
+% ==================== SIDE VIEW ====================
+\begin{scope}[shift={(0,0)}]
+    \node[font=\bfseries\small, color=primary] at (2.8, 4.1) {2a. SIDE VIEW ($i$-TH LEG PLANE $r_i\text{--}z$)};
+
+    \def\Lone{1.8}
+    \def\Ltwo{2.8}
+    \def\Lthree{3.2}
+    \def\thTwo{35}
+    \def\thThree{-115}
+    \pgfmathsetmacro{\thTot}{\thTwo + \thThree}
+
+    \coordinate (J1) at (0, 0);
+    \coordinate (J2) at (\Lone, 0);
+    \coordinate (J3) at ($ (J2) + (\thTwo:\Ltwo) $);
+    \coordinate (P)  at ($ (J3) + (\thTot:\Lthree) $);
+
+    % Body attachment
+    \draw[fill=bgbox, draw=black!50, thick] (-1.05, -0.55) rectangle (0.15, 0.55);
+    \node[font=\scriptsize, align=center] at (-0.48, 0) {Body\\($o_i$)};
+
+    % Z_{0,i} axis
+    \draw[axis, accent] (0, -1.6) -- (0, 2.6) node[above, font=\scriptsize, color=accent] {$z_{0,i}$ ($J_{i,1}$)};
+    \draw[->, accent, thick] (-0.30, 2.05) arc (160:380:0.30 and 0.10);
+    \node[font=\scriptsize, color=accent, right] at (0.32, 2.05) {$q_{i,1}$};
+
+    % 90 deg mark
+    \draw[black!60, thin] (0, 0.35) -- (0.35, 0.35) -- (0.35, 0);
+    \node[font=\tiny, color=muted] at (0.55, 0.52) {$90^\circ$};
+
+    % Reference lines
+    \draw[refline] (J2) -- ++(1.75, 0);
+    \node[font=\scriptsize, below=2pt] at (3.25, -0.02) {Ref. $q_{i,2} = 0$};
+    \draw[refline] (J3) -- ++(\thTwo:1.5) node[above right, font=\scriptsize] {Ref. $q_{i,3} = 0$};
+
+    % Links
+    \draw[link] (J1) -- (J2) node[midway, above=3pt, font=\scriptsize, color=primary] {$L_1$};
+    \draw[link] (J2) -- (J3) node[midway, above left=1pt, font=\scriptsize, color=primary] {$L_2$};
+    \draw[link] (J3) -- (P)  node[midway, right=4pt, font=\scriptsize, color=primary] {$L_3$};
+
+    % Joints
+    \node[joint] at (J1) {};
+    \node[joint] at (J2) {};
+    \node[joint] at (J3) {};
+    \fill[accent] (P) circle (3pt) node[right=3pt, font=\scriptsize, color=accent] {$p_i^{(0)}$};
+
+    \node[font=\scriptsize, below right=6pt and 2pt] at (J1) {$J_{i,1}$};
+    \node[font=\scriptsize, below=5pt] at (J2) {$J_{i,2}$ ($\odot$)};
+    \node[font=\scriptsize, above=5pt] at (J3) {$J_{i,3}$ ($\odot$)};
+
+    % Angles
+    \draw[ang] ($ (J2) + (0:1.15) $) arc (0:\thTwo:1.15);
+    \node[font=\scriptsize, color=accent, right] at ($ (J2) + (17:1.22) $) {$q_{i,2} > 0$};
+
+    \draw[ang] ($ (J3) + (\thTwo:0.95) $) arc (\thTwo:\thTot:0.95);
+    \node[font=\scriptsize, color=accent, right] at ($ (J3) + (-22:1.02) $) {$q_{i,3} < 0$};
+
+    % Dimensions
+    \draw[refline] (P) -- (P |- 0, -1.55);
+    \draw[refline] (J2) -- (J2 |- 0, -1.15);
+    \draw[dim] (0, -1.55) -- (P |- 0, -1.55) node[midway, fill=white, font=\scriptsize] {$r_i$};
+    \draw[dim] (\Lone, -1.05) -- (P |- 0, -1.05) node[midway, fill=white, font=\scriptsize] {$d_i = r_i - L_1$};
+    \draw[dim] ($ (P) + (1.2, 0) $) -- ($ (P |- J2) + (1.2, 0) $) node[midway, fill=white, font=\scriptsize] {$z_i^{(0)}$};
+\end{scope}
+
+% ==================== TOP VIEW ====================
+\begin{scope}[shift={(8.8, 0.2)}]
+    \node[font=\bfseries\small, color=primary] at (1.85, 3.9) {2b. TOP VIEW (LOCAL FRAME $\mathcal{F}_{0,i}$)};
+
+    \def\thOne{35}
+    \def\rLone{1.8}
+    \def\rLtwo{1.85}
+    \def\rLthree{0.45}
+
+    \coordinate (O)   at (0, 0);
+    \coordinate (J2t) at (\thOne:\rLone);
+    \coordinate (J3t) at ($ (J2t) + (\thOne:\rLtwo) $);
+    \coordinate (Pt)  at ($ (J3t) + (\thOne:\rLthree) $);
+
+    \draw[fill=bgbox, draw=black!50, thick] (-0.95, -0.85) rectangle (0.15, 0.85);
+    \draw[axis] (-0.3, 0) -- (4.2, 0) node[right, font=\scriptsize] {$x_{0,i}$};
+    \draw[axis] (0, -0.3) -- (0, 3.15) node[above, font=\scriptsize] {$y_{0,i}$};
+
+    \draw[link] (O) -- (J2t) -- (J3t) -- (Pt);
+
+    \pgfmathsetmacro{\perpAng}{\thOne + 90}
+    \draw[accent, thick] ($ (J2t) + (\perpAng:-0.55) $) -- ($ (J2t) + (\perpAng:0.55) $);
+    \draw[accent, thick] ($ (J3t) + (\perpAng:-0.55) $) -- ($ (J3t) + (\perpAng:0.55) $);
+
+    \node[joint] at (O) {};
+    \fill[accent] (O) circle (1.8pt);
+    \node[joint] at (J2t) {};
+    \node[joint] at (J3t) {};
+    \fill[accent] (Pt) circle (3pt) node[above right=2pt, font=\scriptsize, color=accent] {$(x_i^{(0)}, y_i^{(0)})$};
+
+    \node[font=\scriptsize, below left=10pt and 2pt] at (O) {$J_{i,1}$ ($\odot z_{0,i}$)};
+    \node[font=\scriptsize, color=accent, above left=2pt] at ($ (J2t) + (\perpAng:0.52) $) {$J_{i,2}$ axis};
+    \node[font=\scriptsize, color=accent, above left=2pt] at ($ (J3t) + (\perpAng:0.52) $) {$J_{i,3}$ axis};
+
+    \draw[ang] (1.1, 0) arc (0:\thOne:1.1);
+    \node[font=\scriptsize, color=accent] at (1.38, 0.42) {$q_{i,1}$};
+
+    \draw[refline] (Pt) -- (Pt |- O);
+    \draw[refline] (Pt) -- (Pt -| O);
+    \draw[dim] (0, -0.35) -- (Pt |- 0, -0.35) node[midway, fill=white, font=\scriptsize] {$x_i^{(0)}$};
+    \draw[dim] (-0.35, 0) -- (-0.35, 0 |- Pt) node[midway, fill=white, font=\scriptsize] {$y_i^{(0)}$};
+\end{scope}
+
+\end{tikzpicture}
+\end{center}
+
+\end{document}
