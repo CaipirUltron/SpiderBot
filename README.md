@@ -25,8 +25,10 @@ An open-source, low-cost **12-degree-of-freedom (12-DoF) quadruped spider robot*
 | **[03 — Bench Bring-Up & Calibration](./docs/03_bringup_and_calibration.md)** | Step-by-step assembly & power-up runbook: multimeter rail checks, CCPM servo centering, I2C scan, neutral-pose offsets, undervoltage cutoff test, and Kalibr VIO calibration. |
 | **[04 — Fasteners BOM & STL Hole Analysis](./docs/04_fasteners_and_stl_analysis.md)** | Automated 3D CAD hole measurements for both **SG90** and **MG90** chassis, including exact screw shopping list and the SG90 `tibia_l` vs `tibia_r` CAD asymmetry. |
 | **[05 — Lab Equipment & Bench Consumables](./docs/05_lab_equipment.md)** | Multimeter, servo tester, 18650 charger, soldering tools, wire gauges, connectors, and standard passive/protection kits. |
+| **[06 — Mechanical Structure (v2 Custom Chassis)](./docs/06_mechanical_structure.md)** | Parametric `build123d` v2 leg design (integrated pivot pegs, widened U-channels, M2 standardization, neutral-pose alignment) and part inventory. |
 | **[Guide — Building LaTeX Diagrams](./docs/guides/latex_build_guide.md)** | How to compile and clean the vector kinematic and electrical schematics via CMake. |
 | **[Guide — STL Hole-Detection Script](./docs/guides/stl_hole_analysis_guide.md)** | How to run [`scripts/analyze_stl_holes.py`](./scripts/analyze_stl_holes.py) and generate annotated orthographic plots. |
+| **[Guide — STL Mesh Repair (`admesh`)](./docs/guides/stl_repair_guide.md)** | How to batch-repair SketchUp `.stl` meshes into `cad/*/repaired/` with [`scripts/repair_models.sh`](./scripts/repair_models.sh). |
 
 ### Vector Diagrams (LaTeX → PDF)
 * **Electrical Schematic:** [`docs/diagrams/electrical_connection_diagrams.tex`](./docs/diagrams/electrical_connection_diagrams.tex) → compiles to [`docs/diagrams/electrical_connection_diagrams.pdf`](./docs/diagrams/electrical_connection_diagrams.pdf)
@@ -42,7 +44,7 @@ spider-quadruped/
 ├── CMakeLists.txt            # Compiles docs/diagrams/*.tex -> docs/diagrams/*.pdf (artifacts in build/)
 ├── cad/                      # Original 3D-printed chassis STLs (sg90/ and mg90/)
 ├── docs/                     # Engineering specs, bring-up guides, LaTeX diagrams & images
-├── scripts/                  # CAD geometry inspection utilities (analyze_stl_holes.py)
+├── scripts/                  # CAD utilities (analyze_stl_holes.py, repair_models.sh)
 ├── firmware/                 # Embedded ESP32 PlatformIO firmware (upcoming)
 └── ros_ws/                   # Offboard ROS 2 teleop & VIO/SLAM workspace (upcoming)
 ```
@@ -61,8 +63,13 @@ make -C build clean
 make -C build clean-all
 ```
 
-### Run Automated STL Hole Inspection
+### Run Automated STL Hole Inspection & Mesh Repair
 ```bash
+# Repair SketchUp STLs (outputs to cad/*/repaired/)
+./scripts/repair_models.sh cad/sg90/files
+./scripts/repair_models.sh cad/mg90/files
+
+# Detect cylindrical screw holes & generate verification plots
 python3 scripts/analyze_stl_holes.py --plot-dir scripts/plots/sg90 cad/sg90/files/*.stl
 python3 scripts/analyze_stl_holes.py --plot-dir scripts/plots/mg90 cad/mg90/files/*.stl
 ```
