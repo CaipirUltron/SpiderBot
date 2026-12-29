@@ -58,7 +58,7 @@ Keep these in multi-value kits in your lab — the **bold** values are the exact
 | :--- | :--- | :---: |
 | **Power Connectors — P4 (`5.5×2.1 mm`) 5 A Screw-Terminal Pair** *(future high-current alt.: XT60 / XT30)* | **1× Female + 1× Male** (5 A rated, center-positive) for the single shared power input (`12 V` bench supply or `2× 18650` holder). **Avoid `DC-005` breadboard P4 modules (rated only 1 A).** | 6–20 *(pair / kit)* |
 | **Electrolytic Capacitors Kit (`10 µF`–`1000 µF`, 16–25 V) + Ceramic `100 nF` (`104`)** | **1× 1000 µF (10–16 V)** across PCA9685 `V+`/`GND` (servo spikes) + **1× 220–470 µF (10–16 V)** on Mini-360/MP1584EN `5 V` output (ESP32 stability) + `100 nF` for sensor noise filtering | 15–35 *(assorted kits)* |
-| **1% Metal Film Resistors Kit (`1/4 W`, 300–600 pcs)** | **1× 10 kΩ + 1× 4.7 kΩ (1%)** for 2S battery ADC divider; **1× 10 kΩ** pull-up for PCA9685 `OE` pin | 20–30 *(assorted kit)* |
+| **1% Metal Film Resistors Kit (`1/4 W`, 300–600 pcs)** | **1× 10 kΩ + 1× 3.3 kΩ (1%)** for 12 V-safe 2S battery ADC divider; **1× 10 kΩ** pull-up for PCA9685 `OE` pin | 20–30 *(assorted kit)* |
 | **Diodes — `1N4007` (1 A) + Schottky 5 A (`SR560` / `SB560`)** | `1N4007` (`1 A`) is great for logic lines and small relay/motor flyback on the bench, **not** for the 5 A main servo bus; use **5 A Schottky** (`SR560`/`SB560`) if adding reverse-polarity protection on the robot's power input | 10–25 |
 | **Mini Power Switch (SPST Toggle/Rocker, ≥ 5 A DC)** | **1×** accessible main chassis power cutoff switch | 10–20 *(pack)* |
 | **LEDs (`3 mm`/`5 mm`) + Tactile Push-Buttons (`6×6 mm`) + `3.3 V ↔ 5 V` Logic Level Shifters** | Quick hardware debug indicators/buttons and safe I2C interfacing whenever mixing 5 V Arduinos with 3.3 V sensors | 15–30 |

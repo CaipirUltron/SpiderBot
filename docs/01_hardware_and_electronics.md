@@ -47,7 +47,7 @@ This document defines the mechanical parts, electronic Bill of Materials (BOM), 
 | **Servo Power Bus** | XL4015 5 A Buck Regulator (DC-DC Step-Down, 5 V / 6 V) | 1 | Dedicated high-current 5 A rail (multi-turn pot + heatsink) feeding the PCA9685 servo power terminal (`V+`) *(alt.: 5 A UBEC)* | 12–22 | [XL4015 Datasheet](https://www.xlsemi.com/datasheet/XL4015%20datasheet.pdf) · [Mercado Livre (BR)](https://lista.mercadolivre.com.br/xl4015-5a) |
 | **Logic Power Bus** | Mini-360 *or* MP1584EN Buck Regulator (5 V, 1.8 A cont. / 3 A peak) | 1 | Isolated 5.0 V rail powering the ESP32 (`5V` pin), preventing servo brownouts *(lock trimpot w/ hot glue after setting 5.00 V)* | 10–20 | [Mini-360 Guide](https://components101.com/modules/mini360-1.8a-dc-dc-adjustable-buck-converter-module) · [MP1584EN Datasheet](https://www.monolithicpower.com/en/mp1584.html) |
 
-> **Standard Lab Passives & Tools (Not Listed Above):** Decoupling capacitors (**1× 1000 µF 16 V** on PCA9685 `V+` and **1× 220–470 µF 16 V** on the Mini-360/MP1584EN `5 V` output), resistors (**10 kΩ + 4.7 kΩ 1%** for battery ADC divider and **10 kΩ** pull-up for `OE`), solder, multimeter, 18650 charger, and servo tester are documented separately in [`05_lab_equipment.md`](./05_lab_equipment.md).
+> **Standard Lab Passives & Tools (Not Listed Above):** Decoupling capacitors (**1× 1000 µF 16 V** on PCA9685 `V+`, **1× 220–470 µF 16 V** on the Mini-360/MP1584EN `5 V` output, and **100 nF (`104`)** ceramic bypass/filter caps), resistors (**10 kΩ + 3.3 kΩ 1%** for the 12 V-safe battery ADC divider and **10 kΩ** pull-up for `OE`), main ≥ 5 A SPST switch, solder, multimeter, 18650 charger, and servo tester are documented separately in [`05_lab_equipment.md`](./05_lab_equipment.md).
 
 *\*Estimated Brazil retail averages (Mercado Livre, RoboCore, MakerHero, Smart Kits), excluding shipping, 3D-printed PLA filament, fasteners, and lab passives/tools.*
 * **Phase 1 Build — Fast Brazil Setup (ESP32-WROOM-32 + MPU-6050, no camera, w/ 2× 18650 + P4 + wiring):** **BRL 375 – 670** *(subtract ~BRL 25–45 if reusing an existing 12 V 2 A+ P4 supply)*
@@ -93,7 +93,7 @@ The complete power distribution, single shared power input connector, 3.3 V I2C 
                                                           +---> [Mini-360 / MP1584EN 5V] ---> [220-470uF Cap] ---> ESP32 (5V pin)
                                                           |                                      └──> ESP32 3.3V out ---> PCA9685 VCC, IMU VDD, OLED VCC
                                                           |
-                                                          +---> [10k / 4.7k Divider] ---> ESP32 ADC Pin (Input Voltage Sense)
+                                                          +---> [10k / 3.3k Divider + 100nF] ---> ESP32 ADC Pin (12V-Safe Voltage Sense)
 ```
 
 ### Single Shared Power Input (2× 18650 Holder *or* External 12 V Supply)
@@ -115,11 +115,11 @@ To keep the power circuitry simple, efficient, and foolproof—with **no diodes 
   * **PCA9685:** Default address `0x40` (all 12 channels updated in $< 1.5\text{ ms}$ via auto-increment register writes).
   * **IMU (`ICM-20948` or `MPU-6050`):** Default address `0x68` (or `0x69` if `AD0` is pulled high).
   * **OLED 0.96" (`SSD1306`):** Default address `0x3C` (refreshed at ~10–15 Hz on Core 0 via a FreeRTOS I2C mutex for animated eyes and boot IP/battery status, without delaying the 50 Hz servo/IMU loop).
-* **Recommended PCA9685 Channel Map (Channels 0–11):**
-  * Leg 1 (FL): Ch `0` ($J_{1,1}$), Ch `1` ($J_{1,2}$), Ch `2` ($J_{1,3}$)
-  * Leg 2 (FR): Ch `3` ($J_{2,1}$), Ch `4` ($J_{2,2}$), Ch `5` ($J_{2,3}$)
-  * Leg 3 (RL): Ch `6` ($J_{3,1}$), Ch `7` ($J_{3,2}$), Ch `8` ($J_{3,3}$)
-  * Leg 4 (RR): Ch `9` ($J_{4,1}$), Ch `10` ($J_{4,2}$), Ch `11` ($J_{4,3}$)
+* **PCA9685 Channel Map (4×4 Bank Layout — 1 Bank of 4 per Leg):**
+  * Leg 1 (FL): Ch `0` ($J_{1,1}$), Ch `1` ($J_{1,2}$), Ch `2` ($J_{1,3}$) *(Ch `3` unused)*
+  * Leg 2 (FR): Ch `4` ($J_{2,1}$), Ch `5` ($J_{2,2}$), Ch `6` ($J_{2,3}$) *(Ch `7` unused)*
+  * Leg 3 (RL): Ch `8` ($J_{3,1}$), Ch `9` ($J_{3,2}$), Ch `10` ($J_{3,3}$) *(Ch `11` unused)*
+  * Leg 4 (RR): Ch `12` ($J_{4,1}$), Ch `13` ($J_{4,2}$), Ch `14` ($J_{4,3}$) *(Ch `15` unused)*
 * **Hardware Safety Cutoff (`OE`):** Connect the PCA9685 active-low Output Enable (`OE`) pin to an ESP32 GPIO (with an external 10 kΩ pull-up resistor so servos remain disabled during boot/reset until firmware explicitly enables them).
 
 ---
@@ -136,10 +136,10 @@ To prevent high-bandwidth camera/networking traffic from introducing jitter into
     * *Subscribes:* `/joint_commands` (`sensor_msgs/JointState` or `Float32MultiArray`) and `/cmd_vel` (`geometry_msgs/Twist`).
     * *Publishes:* `/imu/data_raw` (`sensor_msgs/Imu` at 100–200 Hz), `/imu/mag` (`sensor_msgs/MagneticField`, on ICM-20948), and `/battery_state` (`sensor_msgs/BatteryState` at 1 Hz).
   * **Deterministic 50 Hz Control Loop:** Polls IMU, advances gait phase $\Phi(t)$, evaluates analytic IK, and writes all 12 PCA9685 channels over 400 kHz I2C.
-  * **Battery Monitoring and Undervoltage Protection:** Samples the 2S battery voltage via the `10 kΩ / 4.7 kΩ` divider:
+  * **Battery Monitoring and Undervoltage Protection:** Samples the input/2S battery voltage via the 12 V-safe `10 kΩ / 3.3 kΩ` divider (plus `100 nF` RC filter cap):
 
 $$
-V_{\text{ADC}} = V_{\text{bat}} \cdot \frac{4.7}{10 + 4.7} \approx 0.3197\,V_{\text{bat}} \le 2.69\text{ V at } 8.4\text{ V full charge}
+V_{\text{ADC}} = V_{\text{IN}} \cdot \frac{3.3}{10 + 3.3} \approx 0.2481\,V_{\text{IN}} \quad \Rightarrow \quad 2.08\text{ V at } 8.4\text{ V (2S full)},\;\; 2.98\text{ V at } 12.0\text{ V (bench)}
 $$
 
     If $V_{\text{bat}} < 6.6\text{ V}$ (3.3 V/cell under load), firmware drives the PCA9685 `OE` pin HIGH to immediately disable all 12 servos and protect the cells from over-discharge.

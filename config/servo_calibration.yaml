@@ -1,0 +1,126 @@
+# Spider Quadruped — Per-Joint Servo Mechanical Limits & Calibration
+# Single source of truth for both PlatformIO firmware (auto-generates
+# firmware/include/config/ServoCalibration.hpp on build) and future ROS 2 nodes.
+#
+# PCA9685 4x4 Bank Map:
+#   Leg 1 (FL): CH 0..2   (CH 3  unused)
+#   Leg 2 (FR): CH 4..6   (CH 7  unused)
+#   Leg 3 (RL): CH 8..10  (CH 11 unused)
+#   Leg 4 (RR): CH 12..14 (CH 15 unused)
+#
+# Calibration Workflow:
+#   1. Flash `env:uno_servo_test` and open Serial Monitor (115200 baud).
+#   2. Use `sel <leg> <j>` and `+25` / `-25` to gently find each joint's
+#      safe mechanical stops (back off 20-30 us from hard plastic contact).
+#   3. Record `min_us`, `max_us`, and refined `neutral_us` below.
+#   4. Rebuild in PlatformIO — `ServoCalibration.hpp` updates automatically.
+
+global:
+  pwm_freq_hz: 50
+  hard_min_us: 200
+  hard_max_us: 2800
+
+legs:
+  leg_1_fl:
+    j1_body:
+      channel: 0
+      servo_type: SG90
+      neutral_us: 1600
+      min_us: 1000
+      max_us: 2500
+      dir_sign: 1
+      notes: "calibrated"
+    j2_coxa:
+      channel: 1
+      servo_type: SG90
+      neutral_us: 1900
+      min_us: 1000
+      max_us: 2500
+      dir_sign: 1
+      notes: "calibrated"
+    j3_tibia:
+      channel: 2
+      servo_type: SG90
+      neutral_us: 1900
+      min_us: 300
+      max_us: 2400
+      dir_sign: 1
+      notes: "calibrated"
+
+  leg_2_fr:
+    j1_body:
+      channel: 4
+      servo_type: SG90
+      neutral_us: 1600
+      min_us: 1000
+      max_us: 2500
+      dir_sign: 1
+      notes: "calibrated"
+    j2_coxa:
+      channel: 5
+      servo_type: SG90
+      neutral_us: 1600
+      min_us: 1000
+      max_us: 2500
+      dir_sign: 1
+      notes: "calibrated"
+    j3_tibia:
+      channel: 6
+      servo_type: SG90
+      neutral_us: 1400
+      min_us: 300
+      max_us: 2400
+      dir_sign: 1
+      notes: "calibrated"
+
+  leg_3_rl:
+    j1_body:
+      channel: 8
+      servo_type: SG90
+      neutral_us: 1600
+      min_us: 1000
+      max_us: 2500
+      dir_sign: 1
+      notes: "calibrated"
+    j2_coxa:
+      channel: 9
+      servo_type: SG90
+      neutral_us: 1700
+      min_us: 1000
+      max_us: 2500
+      dir_sign: 1
+      notes: "calibrated"
+    j3_tibia:
+      channel: 10
+      servo_type: SG90
+      neutral_us: 1900
+      min_us: 300
+      max_us: 2400
+      dir_sign: 1
+      notes: "calibrated"
+
+  leg_4_rr:
+    j1_body:
+      channel: 12
+      servo_type: SG90
+      neutral_us: 1600
+      min_us: 1000
+      max_us: 2500
+      dir_sign: 1
+      notes: "calibrated"
+    j2_coxa:
+      channel: 13
+      servo_type: SG90
+      neutral_us: 1600
+      min_us: 1000
+      max_us: 2500
+      dir_sign: 1
+      notes: "calibrated"
+    j3_tibia:
+      channel: 14
+      servo_type: SG90
+      neutral_us: 1400
+      min_us: 300
+      max_us: 2400
+      dir_sign: 1
+      notes: "calibrated"

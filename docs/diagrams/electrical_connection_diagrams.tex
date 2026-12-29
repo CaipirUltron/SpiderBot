@@ -1,284 +1,628 @@
-\documentclass[11pt, a4paper]{article}
-\usepackage[a4paper, margin=1.6cm]{geometry}
+\documentclass[10pt, a4paper, landscape]{article}
+\usepackage[a4paper, landscape, margin=1.0cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage[english]{babel}
-\usepackage[scaled=0.95]{helvet}
+\usepackage[scaled=0.92]{helvet}
 \renewcommand{\familydefault}{\sfdefault}
 \usepackage{amsmath, amssymb}
 \usepackage{xcolor}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta, calc, positioning}
+\usepackage[american]{circuitikz}
+\usetikzlibrary{arrows.meta, calc, positioning, fit, backgrounds}
 
-\definecolor{primary}{RGB}{15, 76, 129}
-\definecolor{accent}{RGB}{192, 57, 43}
-\definecolor{logic}{RGB}{22, 128, 92}
-\definecolor{amber}{RGB}{185, 110, 15}
-\definecolor{muted}{RGB}{95, 105, 115}
-\definecolor{bgbox}{RGB}{244, 247, 250}
-\definecolor{bgwarn}{RGB}{253, 243, 242}
-\definecolor{bglogic}{RGB}{238, 249, 244}
+% ============================================================================
+% COLOR PALETTE (Engineering Schematic Style)
+% ============================================================================
+\definecolor{pwrHigh}{RGB}{185, 35, 35}      % Raw input (7.4-12V) & Servo V+
+\definecolor{pwrLogic}{RGB}{20, 120, 70}     % Regulated 5V / 3.3V logic rails
+\definecolor{sigI2C}{RGB}{18, 82, 150}       % I2C SDA / SCL bus
+\definecolor{sigCtrl}{RGB}{120, 50, 150}     % Control signals (OE, PWM)
+\definecolor{sigSense}{RGB}{185, 105, 10}    % Analog ADC sense
+\definecolor{gndCol}{RGB}{35, 35, 40}        % Ground / Star GND
+\definecolor{icFill}{RGB}{246, 249, 252}     % Module / IC body fill
+\definecolor{icBorder}{RGB}{25, 65, 105}     % Module / IC border
+\definecolor{warnBg}{RGB}{254, 244, 242}     % Warning box background
+\definecolor{noteBg}{RGB}{242, 247, 252}     % Info box background
+\definecolor{muted}{RGB}{95, 105, 115}       % Secondary annotations
 
 \pagestyle{empty}
 
-% Clean ground symbol at (#1,#2)
-\newcommand{\gndsymbol}[2]{%
-    \begin{scope}[shift={(#1,#2)}]
-        \draw[thick, black!70] (0, 0) -- (0, -0.22);
-        \draw[thick, black!70] (-0.24, -0.22) -- (0.24, -0.22);
-        \draw[thick, black!70] (-0.15, -0.32) -- (0.15, -0.32);
-        \draw[thick, black!70] (-0.07, -0.42) -- (0.07, -0.42);
-    \end{scope}
+% Global CircuiTikZ styling
+\ctikzset{
+    resistors/scale=0.72,
+    capacitors/scale=0.72,
+    diodes/scale=0.72,
+    switches/scale=0.80,
+    sources/scale=0.78,
+    grounds/scale=0.85,
+    bipoles/length=1.15cm,
+    label/align=straight
+}
+
+% Standard Schematic Frame + Title Block
+% #1 = Sheet number (e.g. 1/4), #2 = Title, #3 = Subtitle
+\newcommand{\sheetheader}[3]{%
+    \noindent
+    \begin{tikzpicture}[remember picture, overlay]
+        \draw[line width=0.9pt, icBorder]
+            ($(current page.south west) + (0.65cm, 0.65cm)$) rectangle
+            ($(current page.north east) + (-0.65cm, -0.65cm)$);
+        % Bottom-right engineering title block
+        \node[anchor=south east, draw=icBorder, line width=0.8pt, fill=icFill,
+              inner sep=5pt, font=\scriptsize, align=left]
+              at ($(current page.south east) + (-0.65cm, 0.65cm)$) {%
+            \begin{tabular}{@{}l@{\hspace{10pt}}l@{}}
+                \textbf{\color{icBorder}PROJECT:} & 12-DoF Spider Quadruped (SG90 + MG90S) \\
+                \textbf{\color{icBorder}SHEET:}   & \textbf{#1} --- #2 \\
+                \textbf{\color{icBorder}STD / REV:} & IEEE/American Symbols $\cdot$ Rev 2.0 (CircuiTikZ)
+            \end{tabular}%
+        };
+    \end{tikzpicture}%
+    \vspace{-0.35cm}
+    \begin{center}
+        {\large\bfseries\color{icBorder} #2}\\[-1pt]
+        {\footnotesize\color{muted} #3}
+    \end{center}
+    \vspace{0.15cm}
 }
 
 \begin{document}
 
-% ====================================================================
-% PAGE 1: POWER DISTRIBUTION (SINGLE SHARED CONNECTOR)
-% ====================================================================
-\begin{center}
-    {\Large\bfseries\color{primary} Electrical Diagram 1: Power Distribution}\\[4pt]
-    {\small\color{muted} Single Shared Power Connector (2$\times$ Lithium Battery Holder \textit{or} 9--12\,V External Supply)}
-\end{center}
-
-\vspace{1.2cm}
+% ============================================================================
+% SHEET 1: BENCH TEST SCHEMATIC (ARDUINO UNO + PCA9685 + 12V 2A + XL4015)
+% ============================================================================
+\sheetheader{1 / 4}{Bench Test Schematic: Arduino UNO + PCA9685 + Servos (Phase 0)}{%
+    Safe 12\,V\,/\,2\,A Bench Supply via XL4015 Buck (5.0\,V Servo Rail) $\cdot$ 5\,V Logic I2C Bus on UNO $\cdot$ External Stabilization Passives%
+}
 
 \begin{center}
-\begin{tikzpicture}[
-    scale=0.92,
-    transform shape,
-    >=Latex,
-    pwr/.style={->, line width=1.6pt, accent},
-    pwrline/.style={line width=1.6pt, accent},
-    plug/.style={->, dashed, line width=1.4pt, primary},
-    logicwire/.style={->, line width=1.4pt, logic},
-    sensewire/.style={->, line width=1.3pt, amber},
-    srcbox/.style={rectangle, draw=primary, fill=bgbox, thick, rounded corners=4pt, minimum width=3.5cm, minimum height=1.35cm, align=center, font=\footnotesize},
-    connbox/.style={rectangle, draw=accent, fill=white, line width=1.5pt, rounded corners=4pt, minimum width=2.8cm, minimum height=1.45cm, align=center, font=\footnotesize},
-    regbox/.style={rectangle, draw=accent, fill=bgwarn, thick, rounded corners=4pt, minimum width=2.9cm, minimum height=1.25cm, align=center, font=\footnotesize},
-    logicbox/.style={rectangle, draw=logic, fill=bglogic, thick, rounded corners=4pt, minimum width=2.9cm, minimum height=1.25cm, align=center, font=\footnotesize},
-    loadbox/.style={rectangle, draw=primary, fill=white, thick, rounded corners=4pt, minimum width=3.0cm, minimum height=1.25cm, align=center, font=\footnotesize}
+\begin{circuitikz}[
+    scale=0.90, transform shape,
+    wireHigh/.style={line width=1.4pt, pwrHigh},
+    wireLogic/.style={line width=1.2pt, pwrLogic},
+    wireI2C/.style={line width=1.1pt, sigI2C},
+    wireCtrl/.style={line width=1.0pt, sigCtrl},
+    wireGnd/.style={line width=1.4pt, gndCol},
+    pinlbl/.style={font=\tiny\ttfamily, inner sep=1.5pt},
+    modtitle/.style={font=\footnotesize\bfseries, color=icBorder, align=center},
+    modsub/.style={font=\scriptsize, color=muted, align=center}
 ]
 
-    % ---- Plug-in Power Options (Left) ----
-    \node[srcbox] (holder) at (0, 5.3) {\textbf{2$\times$ Lithium Battery Holder}\\2S (7.4--8.4\,V)\\{\scriptsize(with matching plug)}};
-    \node[srcbox] (bench)  at (0, 1.9) {\textbf{External DC Supply}\\9--12\,V (3--5\,A)\\{\scriptsize(with matching plug)}};
+    % ---- 1. 12V 2A Bench DC Source + P4 Jack + Switch ----
+    \draw[wireHigh] (0, 6.2) to[battery1, l={\scriptsize\textbf{V1: 12\,V DC}}, a={\scriptsize 2\,A Adapter (24\,W)}] (0, 3.6);
+    \node[font=\tiny\bfseries, color=pwrHigh, left=2pt] at (0, 5.9) {+};
+    \node[font=\tiny\bfseries, color=gndCol, left=2pt] at (0, 3.9) {-};
 
-    \node[font=\footnotesize\bfseries, color=muted, fill=white, draw=black!25, rounded corners=3pt, inner sep=3pt] at (0, 3.6) {OR (plug in ONE)};
+    % P4 Jack label
+    \draw[wireHigh] (0, 6.2) -- (1.4, 6.2)
+        node[midway, above, font=\tiny, color=muted] {P4 Center (+)};
+    % Main SPST Bench Switch
+    \draw[wireHigh] (1.4, 6.2) to[nos, l={\scriptsize\textbf{SW1}}, a={\scriptsize $\ge$5\,A SPST}] (3.4, 6.2) -- (4.4, 6.2);
 
-    % ---- Single Shared Chassis Connector ----
-    \node[connbox] (conn) at (4.5, 3.6) {\textbf{\color{accent}Shared Power}\\\textbf{\color{accent}Connector}\\{\scriptsize XT30 or DC Jack}};
-    \gndsymbol{4.5}{2.88}
+    % ---- 2. XL4015 5A Buck Regulator Module ----
+    \draw[draw=pwrHigh, fill=warnBg, line width=1.1pt, rounded corners=3pt]
+        (4.4, 3.9) rectangle (8.2, 6.9);
+    \node[modtitle, color=pwrHigh] at (6.3, 6.45) {U1: XL4015 Buck};
+    \node[modsub] at (6.3, 5.85) {5\,A DC-DC Step-Down\\Tuned to \textbf{5.00\,V}\\{\tiny(12\,V\,2\,A $\rightarrow$ $\sim$4.2\,A max)}};
+    % Pin labels on XL4015
+    \node[pinlbl, anchor=west] at (4.45, 6.2) {IN+};
+    \node[pinlbl, anchor=west] at (4.45, 4.4) {IN-};
+    \node[pinlbl, anchor=east] at (8.15, 6.2) {OUT+};
+    \node[pinlbl, anchor=east] at (8.15, 4.4) {OUT-};
+    \coordinate (xl_inp)  at (4.4, 6.2);
+    \coordinate (xl_inm)  at (4.4, 4.4);
+    \coordinate (xl_outp) at (8.2, 6.2);
+    \coordinate (xl_outm) at (8.2, 4.4);
 
-    \draw[plug] (holder.east) -| ($(conn.north) + (-0.35, 0)$);
-    \draw[plug] (bench.east)  -| ($(conn.south) + (-0.35, 0)$);
+    % Ground rail from V1 to Star GND
+    \coordinate (star_gnd) at (2.8, 2.2);
+    \draw[wireGnd] (0, 3.6) -- (0, 2.2) -- (star_gnd);
+    \draw[wireGnd] (xl_inm) -- (3.6, 4.4) -- (3.6, 2.2) -- (star_gnd);
+    \draw[wireGnd] (star_gnd) to[short, *-] (star_gnd) node[ground]{};
+    \node[font=\scriptsize\bfseries, color=gndCol, below right=2pt and 4pt] at (star_gnd) {STAR GND};
 
-    % ---- Split Bus Node ----
-    \coordinate (busNode) at (6.6, 3.6);
-    \draw[pwrline] (conn.east) -- (busNode);
-    \fill[accent] (busNode) circle (3.2pt);
+    % ---- 3. External Servo Rail Stabilization Capacitors (C1, C2) ----
+    \coordinate (c1_top) at (10.0, 6.2);
+    \coordinate (c2_top) at (12.0, 6.2);
+    \draw[wireHigh] (xl_outp) -- (c1_top) node[midway, above=2pt, font=\scriptsize\bfseries, color=pwrHigh] {+5.0\,V Servo};
+    \draw[wireHigh] (c1_top) -- (c2_top) -- (13.8, 6.2);
 
-    % ---- Top Rail: Servo Power ----
-    \node[regbox] (ubec) at (9.2, 5.5) {\textbf{XL4015 (5\,A)}\\5\,V or 6\,V out};
-    \draw[pwr] (busNode) |- (ubec.west);
-    \gndsymbol{9.2}{4.88}
+    % C1: 1000uF 16V Polarized Electrolytic (stacked label on left)
+    \draw[wireHigh] (c1_top) to[eC, *-, l_={\scriptsize\shortstack[r]{\textbf{C1}\\1000\,$\mu$F\\16\,V}}] (10.0, 4.4);
+    % C2: 100nF Ceramic Bypass (stacked label on right)
+    \draw[wireHigh] (c2_top) to[C, *-, l^={\scriptsize\shortstack[l]{\textbf{C2}\\100\,nF\\(104)}}] (12.0, 4.4);
 
-    % 1000uF Cap
-    \coordinate (capNode) at (11.6, 5.5);
-    \draw[pwr] (ubec.east) -- (12.75, 5.5);
-    \fill[accent] (capNode) circle (2.5pt);
-    \draw[thick, accent] (capNode) -- (11.6, 4.95);
-    \draw[thick, black!80] (11.32, 4.95) -- (11.88, 4.95);
-    \draw[thick, black!80] (11.32, 4.75) .. controls (11.48, 4.85) and (11.72, 4.85) .. (11.88, 4.75);
-    \gndsymbol{11.6}{4.78}
-    \node[font=\scriptsize, color=muted, above=5pt] at (capNode) {1000\,$\mu$F};
+    % Servo GND bus linking XL4015 OUT-, C1-, C2-, PCA9685 GND, and Star GND
+    \draw[wireGnd] (xl_outm) -- (10.0, 4.4) to[short, *-*] (12.0, 4.4) -- (13.8, 4.4);
+    \draw[wireGnd] (8.7, 4.4) to[short, *-] (8.7, 2.2) -- (star_gnd);
 
-    \node[loadbox] (servos) at (14.25, 5.5) {\textbf{PCA9685 \texttt{V+}}\\12 Servos};
-    \gndsymbol{14.25}{4.88}
+    % ---- 4. PCA9685 16-Channel PWM Driver Module ----
+    \draw[draw=icBorder, fill=icFill, line width=1.1pt, rounded corners=3pt]
+        (13.8, 1.0) rectangle (18.8, 6.9);
+    \node[modtitle] at (16.3, 6.45) {U2: PCA9685 Breakout};
+    \node[modsub] at (16.3, 5.85) {16-Ch 12-Bit PWM (50\,Hz)\\I2C Addr: \texttt{0x40}\\{\tiny(Onboard 10\,k$\Omega$ I2C pull-ups)}};
 
-    % ---- Middle Rail: Logic Power ----
-    \node[logicbox] (buck) at (9.2, 2.2) {\textbf{Mini-360 / MP1584}\\5\,V out (logic)};
-    \draw[pwr] (busNode) |- (buck.west);
-    \gndsymbol{9.2}{1.58}
+    % Left-side pins of PCA9685
+    \coordinate (pca_vp)  at (13.8, 6.2);
+    \coordinate (pca_gnd_p) at (13.8, 4.4);
+    \coordinate (pca_vcc) at (13.8, 3.2);
+    \coordinate (pca_sda) at (13.8, 2.5);
+    \coordinate (pca_scl) at (13.8, 1.9);
+    \coordinate (pca_oe)  at (13.8, 1.3);
 
-    \node[logicbox] (esp) at (14.25, 2.2) {\textbf{ESP32-S3-CAM}\\\texttt{5V} pin in};
-    \draw[logicwire] (buck.east) -- node[above, font=\scriptsize\bfseries, color=logic] {5\,V} (esp.west);
-    \gndsymbol{14.25}{1.58}
+    \node[pinlbl, anchor=west, color=pwrHigh]  at (13.85, 6.2) {V+ (Term)};
+    \node[pinlbl, anchor=west, color=gndCol]   at (13.85, 4.4) {GND (Term)};
+    \node[pinlbl, anchor=west, color=pwrLogic] at (13.85, 3.2) {VCC (5V UNO!)};
+    \node[pinlbl, anchor=west, color=sigI2C]   at (13.85, 2.5) {SDA};
+    \node[pinlbl, anchor=west, color=sigI2C]   at (13.85, 1.9) {SCL};
+    \node[pinlbl, anchor=west, color=sigCtrl]  at (13.85, 1.3) {$\overline{\text{OE}}$};
 
-    % 3.3V Logic Out
-    \node[logicbox, minimum width=3.0cm, minimum height=1.35cm] (rail33) at (14.25, -0.8) {\textbf{3.3\,V Devices}\\PCA9685 \texttt{VCC}\\ICM-20948 \texttt{VDD}\\OLED 0.96" \texttt{VCC}};
-    \draw[logicwire] (esp.south) ++(0.9, 0) -- node[right, font=\scriptsize\bfseries, color=logic] {3.3\,V out} ($(rail33.north) + (0.9, 0)$);
+    % Right-side servo header pins of PCA9685
+    \node[pinlbl, anchor=east] at (18.75, 5.0) {CH0 PWM};
+    \node[pinlbl, anchor=east] at (18.75, 4.5) {CH0 V+};
+    \node[pinlbl, anchor=east] at (18.75, 4.0) {CH0 GND};
+    \node[pinlbl, anchor=east] at (18.75, 2.9) {CH1 PWM};
+    \node[pinlbl, anchor=east] at (18.75, 2.4) {CH1 V+};
+    \node[pinlbl, anchor=east] at (18.75, 1.9) {CH1 GND};
+    \node[pinlbl, anchor=east, color=muted] at (18.75, 1.25) {CH2..11};
 
-    % ---- Bottom: Voltage Sense Divider ----
-    \draw[sensewire] (busNode) -- (6.6, -0.7) -- (7.5, -0.7);
+    % ---- 5. Arduino UNO R3 (USB Powered, 5V Logic) ----
+    \draw[draw=pwrLogic, fill=icFill, line width=1.1pt, rounded corners=3pt]
+        (0.0, -1.6) rectangle (4.6, 1.5);
+    \node[modtitle, color=pwrLogic] at (2.3, 1.05) {U3: Arduino UNO R3};
+    \node[modsub] at (2.3, 0.35) {Powered via USB (PC)\\\textbf{5\,V I2C Logic}};
+    \node[font=\tiny, color=muted, align=center] at (2.3, -1.1) {Bench Test Only\\(Migrate to ESP32 3.3\,V later)};
 
-    % 10k resistor
-    \draw[thick, amber, fill=white] (7.5, -0.88) rectangle (8.7, -0.52);
-    \node[font=\scriptsize\bfseries, color=amber, above=3pt] at (8.1, -0.52) {10\,k$\Omega$};
+    \coordinate (uno_gnd) at (4.6, 1.1);
+    \coordinate (uno_5v)  at (4.6, 0.5);
+    \coordinate (uno_a4)  at (4.6, -0.1);
+    \coordinate (uno_a5)  at (4.6, -0.7);
+    \coordinate (uno_d4)  at (4.6, -1.3);
 
-    \coordinate (divNode) at (9.4, -0.7);
-    \draw[thick, amber] (8.7, -0.7) -- (divNode);
-    \fill[amber] (divNode) circle (2.5pt);
+    \node[pinlbl, anchor=east, color=gndCol]   at (4.55, 1.1)  {GND};
+    \node[pinlbl, anchor=east, color=pwrLogic] at (4.55, 0.5)  {5V OUT};
+    \node[pinlbl, anchor=east, color=sigI2C]   at (4.55, -0.1) {A4 (SDA)};
+    \node[pinlbl, anchor=east, color=sigI2C]   at (4.55, -0.7) {A5 (SCL)};
+    \node[pinlbl, anchor=east, color=sigCtrl]  at (4.55, -1.3) {D4 (OE)};
 
-    % 4.7k resistor to GND
-    \draw[thick, amber] (divNode) -- (9.4, -1.15);
-    \draw[thick, amber, fill=white] (9.22, -1.15) rectangle (9.58, -2.05);
-    \node[font=\scriptsize\bfseries, color=amber, left=3pt] at (9.22, -1.6) {4.7\,k$\Omega$};
-    \gndsymbol{9.4}{-2.05}
+    % UNO GND to Star GND
+    \draw[wireGnd] (uno_gnd) -- (6.0, 1.1) -- (6.0, 2.2) to[short, -*] (8.7, 2.2);
 
-    % Sense wire to ESP32 ADC
-    \draw[sensewire] (divNode) -- node[above, font=\scriptsize\bfseries, color=amber] {ADC Sense} (11.75, -0.7) -- (11.75, 1.85) -- (12.8, 1.85);
+    % UNO 5V -> PCA9685 VCC + C3 ceramic decoupling
+    \draw[wireLogic] (uno_5v) -- (10.6, 0.5) -- (10.6, 3.2) -- (pca_vcc);
+    \node[font=\tiny\bfseries, color=pwrLogic, above=1pt] at (12.2, 3.2) {+5\,V Logic};
+    \draw[wireLogic] (11.7, 3.2) to[C, *-, l_={\tiny\shortstack[r]{\textbf{C3}\\100\,nF}}] (11.7, 2.2);
+    \draw[wireGnd] (11.7, 2.2) to[short, *-] (8.7, 2.2);
 
-\end{tikzpicture}
-\end{center}
+    % UNO A4/A5 -> PCA9685 SDA/SCL
+    \draw[wireI2C] (uno_a4) -- (9.8, -0.1) -- (9.8, 2.5) -- (pca_sda);
+    \draw[wireI2C] (uno_a5) -- (9.2, -0.7) -- (9.2, 1.9) -- (pca_scl);
 
-\vspace{1.0cm}
+    % UNO D4 -> PCA9685 OE with R1 = 10k Pull-up to 5V
+    \draw[wireCtrl] (uno_d4) -- (11.2, -1.3) -- (11.2, 1.3) -- (pca_oe);
+    \draw[wireCtrl] (12.9, 1.3) to[R, *-, l_={\tiny\shortstack[r]{\textbf{R1}\\10\,k$\Omega$}}] (12.9, 3.2) to[short, -*] (12.9, 3.2);
 
-% Simple, easy-to-scan key notes box
-\begin{center}
-\begin{tikzpicture}
-\node[draw=primary!30, fill=bgbox, rounded corners=5pt, inner sep=10pt, text width=15.5cm, font=\small, align=left] {
-    \textbf{\color{primary}Key Wiring Rules:}\\[4pt]
-    \begin{itemize}
-        \setlength\itemsep{3pt}
-        \item \textbf{One Shared Power Connector:} Both the 2$\times$ lithium battery holder and the 9--12\,V external supply use the same plug type, so only one source can be connected at a time (no diodes needed).
-        \item \textbf{3.3\,V Logic Only:} Power \texttt{PCA9685 VCC}, \texttt{ICM-20948 VDD}, and \texttt{OLED VCC} from the ESP32-S3 \textbf{3.3\,V} pin (never 5\,V) to protect the I2C bus.
-        \item \textbf{Star Ground:} Tie all \texttt{GND} symbols together at a single common ground point near the regulators.
-    \end{itemize}
-};
-\end{tikzpicture}
+    % ---- 6. Servo Channels (Detailed 3-Wire Headers) ----
+    % Servo 0 (SG90)
+    \draw[wireCtrl] (18.8, 5.0) -- (20.6, 5.0) node[midway, above, font=\tiny] {Orange (PWM)};
+    \draw[wireHigh] (18.8, 4.5) -- (20.6, 4.5) node[midway, above, font=\tiny] {Red (+5\,V)};
+    \draw[wireGnd]  (18.8, 4.0) -- (20.6, 4.0) node[midway, below, font=\tiny] {Brown (GND)};
+    \draw[draw=icBorder, fill=white, thick, rounded corners=3pt] (20.6, 3.7) rectangle (23.8, 5.3);
+    \node[font=\scriptsize\bfseries, color=icBorder] at (22.2, 4.9) {M0: SG90 Servo};
+    \node[font=\tiny, color=muted, align=center] at (22.2, 4.25) {Coxa / Tibia Test\\4.8--6.0\,V $\cdot$ 50\,Hz PWM};
+
+    % Servo 1 (MG90S)
+    \draw[wireCtrl] (18.8, 2.9) -- (20.6, 2.9) node[midway, above, font=\tiny] {Orange (PWM)};
+    \draw[wireHigh] (18.8, 2.4) -- (20.6, 2.4) node[midway, above, font=\tiny] {Red (+5\,V)};
+    \draw[wireGnd]  (18.8, 1.9) -- (20.6, 1.9) node[midway, below, font=\tiny] {Brown (GND)};
+    \draw[draw=pwrHigh, fill=warnBg, thick, rounded corners=3pt] (20.6, 1.6) rectangle (23.8, 3.2);
+    \node[font=\scriptsize\bfseries, color=pwrHigh] at (22.2, 2.8) {M1: MG90S Servo};
+    \node[font=\tiny, color=muted, align=center] at (22.2, 2.15) {Femur Test (Metal Gear)\\4.8--6.0\,V $\cdot$ 50\,Hz PWM};
+
+    % Remaining channels
+    \draw[dashed, thick, muted] (18.8, 1.25) -- (20.6, 1.25);
+    \node[draw=muted, dashed, rounded corners=3pt, font=\tiny, align=center, fill=white, inner sep=4pt]
+        at (22.2, 0.7) {Ch 2--11: Additional Servos\\(Test 1--4 at a time first;\\avoid stalling all 12 on 2\,A)};
+
+    % ---- 7. Bench Safety Callout Box (Positioned cleanly below diagram) ----
+    \node[draw=pwrHigh, fill=warnBg, rounded corners=4pt, inner sep=7pt, anchor=north west,
+          text width=23.4cm, font=\scriptsize, align=left] at (0.0, -2.35) {%
+        \textbf{\color{pwrHigh}BENCH TEST SAFETY CHECKLIST (12\,V\,/\,2\,A SUPPLY + ARDUINO UNO):}\\[2pt]
+        1. \textbf{Tune XL4015 unloaded FIRST:} Measure \texttt{OUT+}/\texttt{OUT-} with a multimeter and dial to \textbf{5.00\,V} before connecting PCA9685 \texttt{V+} or servos (12\,V directly destroys servos instantly).\\
+        2. \textbf{Common Ground:} UNO \texttt{GND} MUST tie to Star GND / PCA9685 \texttt{GND}, or PWM/I2C signals will float and servos will jitter uncontrollably.\\
+        3. \textbf{UNO $\rightarrow$ ESP32 Warning:} UNO uses \textbf{5\,V} on \texttt{PCA9685 VCC}. When switching to ESP32 (Sheets 2--3), move \texttt{VCC} to \textbf{3.3\,V} immediately.
+    };
+
+\end{circuitikz}
 \end{center}
 
 \newpage
 
-% ====================================================================
-% PAGE 2: SIGNALS, I2C BUS, AND 12-SERVO CONNECTIONS
-% ====================================================================
-\begin{center}
-    {\Large\bfseries\color{primary} Electrical Diagram 2: Signals, Sensors, and Servos}\\[4pt]
-    {\small\color{muted} 3.3\,V I2C Bus, Safety Enable (\texttt{OE}), and 12-Channel PCA9685 Servo Map}
-\end{center}
-
-\vspace{1.0cm}
+% ============================================================================
+% SHEET 2: MAIN ROBOT BOARD — POWER DISTRIBUTION & BATTERY SENSING
+% ============================================================================
+\sheetheader{2 / 4}{Main Board Schematic (Part A): Power Distribution, Regulation \& ADC Sense}{%
+    Shared P4 Input (2$\times$18650 or 12\,V Bench) $\cdot$ Dual Isolated Buck Rails $\cdot$ Bulk + Ceramic Stabilization $\cdot$ 12\,V-Safe ADC Divider%
+}
 
 \begin{center}
-\begin{tikzpicture}[
-    scale=0.95,
-    transform shape,
-    >=Latex,
-    i2c/.style={<->, line width=1.4pt, logic},
-    ctrl/.style={->, line width=1.3pt, primary},
-    pwm/.style={->, line width=1.2pt, primary!80},
-    modbox/.style={rectangle, draw=primary, fill=bgbox, thick, rounded corners=4pt, align=center, font=\footnotesize},
-    imubox/.style={rectangle, draw=logic, fill=bglogic, thick, rounded corners=4pt, align=center, font=\footnotesize},
-    legbox/.style={rectangle, draw=primary!70, fill=white, thick, rounded corners=4pt, minimum width=4.6cm, minimum height=1.25cm, align=left, font=\scriptsize}
+\begin{circuitikz}[
+    scale=0.88, transform shape,
+    wireHigh/.style={line width=1.4pt, pwrHigh},
+    wireLogic/.style={line width=1.2pt, pwrLogic},
+    wireSense/.style={line width=1.1pt, sigSense},
+    wireGnd/.style={line width=1.4pt, gndCol},
+    pinlbl/.style={font=\tiny\ttfamily, inner sep=1.5pt},
+    modtitle/.style={font=\footnotesize\bfseries, color=icBorder, align=center},
+    modsub/.style={font=\scriptsize, color=muted, align=center}
 ]
 
-    % ---- Left Column: Camera, ESP32-S3, Offboard PC ----
-    \node[modbox, minimum width=3.3cm, minimum height=1.2cm] (cam) at (0, 5.2) {
-        \textbf{OV2640 / OV3660}\\Camera Module (DVP)
+    % ---- 1. Mutually Exclusive Power Sources (Left) ----
+    \draw[draw=icBorder, dashed, rounded corners=4pt, fill=noteBg] (-0.8, 3.8) rectangle (2.6, 7.6);
+    \node[font=\tiny\bfseries, color=icBorder] at (0.9, 7.3) {CONNECT ONE SOURCE};
+
+    % Option A: 2x 18650 Battery
+    \draw[wireHigh] (0.9, 6.9) to[battery2, l={\tiny\textbf{BT1: 2$\times$18650}}, a={\tiny 7.4--8.4\,V (2S)}] (0.9, 5.5);
+    % Option B: 12V Bench Supply
+    \draw[wireHigh] (0.9, 5.2) to[battery1, l={\tiny\textbf{V\_EXT: 12\,V}}, a={\tiny 2--5\,A Bench}] (0.9, 4.0);
+
+    % ---- 2. Shared P4 Connector (J1) + Main Switch (SW1) ----
+    \draw[draw=pwrHigh, fill=white, line width=1.2pt, rounded corners=3pt] (3.3, 4.5) rectangle (5.6, 6.7);
+    \node[modtitle, color=pwrHigh] at (4.45, 6.3) {J1: P4 Jack};
+    \node[modsub] at (4.45, 5.45) {5.5$\times$2.1\,mm\\5\,A Screw Term\\Center (+)};
+    \coordinate (j1_p) at (5.6, 6.1);
+    \coordinate (j1_m) at (5.6, 4.9);
+    \node[pinlbl, anchor=east, color=pwrHigh] at (5.55, 6.1) {+};
+    \node[pinlbl, anchor=east, color=gndCol]  at (5.55, 4.9) {-};
+
+    \draw[dashed, ->, >=Latex, thick, icBorder] (2.6, 6.2) -- (3.3, 6.0);
+    \draw[dashed, ->, >=Latex, thick, icBorder] (2.6, 4.6) -- (3.3, 5.1);
+
+    % SW1 Main SPST Switch
+    \draw[wireHigh] (j1_p) to[nos, l={\scriptsize\textbf{SW1}}, a={\scriptsize Main $\ge$5\,A}] (7.9, 6.1);
+    \coordinate (vin_bus) at (8.4, 6.1);
+    \draw[wireHigh] (7.9, 6.1) -- (vin_bus);
+    \node[below right=2pt and 2pt, font=\scriptsize\bfseries, color=pwrHigh] at (vin_bus) {$V_{\text{IN}}$};
+    \fill[pwrHigh] (vin_bus) circle (2.8pt);
+
+    % Star Ground Node directly off J1 (-)
+    \coordinate (star_gnd) at (6.8, 2.0);
+    \draw[wireGnd] (j1_m) -- (6.8, 4.9) -- (star_gnd);
+    \draw[wireGnd] (star_gnd) to[short, *-] (star_gnd) node[ground]{};
+    \node[font=\scriptsize\bfseries, color=gndCol, below left=2pt and 4pt] at (star_gnd) {STAR GND (18--20 AWG)};
+
+    % ---- 3. TOP RAIL: XL4015 Servo Power Bus (5V / 6V, 5A) ----
+    \draw[draw=pwrHigh, fill=warnBg, line width=1.1pt, rounded corners=3pt]
+        (10.0, 5.3) rectangle (14.2, 8.0);
+    \node[modtitle, color=pwrHigh] at (12.1, 7.55) {U1: XL4015 (5\,A Buck)};
+    \node[modsub] at (12.1, 6.65) {Dedicated Servo Rail\\5.0\,V (Crawl) / 6.0\,V (Trot)\\{\tiny(18--20 AWG wire)}};
+    \coordinate (xl_inp)  at (10.0, 7.3);
+    \coordinate (xl_inm)  at (10.0, 5.8);
+    \coordinate (xl_outp) at (14.2, 7.3);
+    \coordinate (xl_outm) at (14.2, 5.8);
+    \node[pinlbl, anchor=west] at (10.05, 7.3) {IN+};
+    \node[pinlbl, anchor=west] at (10.05, 5.8) {IN-};
+    \node[pinlbl, anchor=east] at (14.15, 7.3) {OUT+};
+    \node[pinlbl, anchor=east] at (14.15, 5.8) {OUT-};
+
+    \draw[wireHigh] (vin_bus) |- (xl_inp);
+    \draw[wireGnd]  (xl_inm) -- (9.1, 5.8) -- (9.1, 2.0) -- (star_gnd);
+
+    % C1 (1000uF) + C2 (100nF) on Servo Rail
+    \draw[wireHigh] (xl_outp) -- (16.2, 7.3) to[eC, *-, l_={\scriptsize\shortstack[r]{\textbf{C1}\\1000\,$\mu$F\\16\,V}}] (16.2, 5.8);
+    \draw[wireHigh] (16.2, 7.3) -- (18.0, 7.3) to[C, *-, l^={\scriptsize\shortstack[l]{\textbf{C2}\\100\,nF}}] (18.0, 5.8);
+    \draw[wireHigh] (18.0, 7.3) -- (20.0, 7.3);
+    \draw[wireGnd]  (xl_outm) -- (16.2, 5.8) to[short, *-*] (18.0, 5.8) -- (20.0, 5.8);
+    \draw[wireGnd]  (14.7, 5.8) to[short, *-] (14.7, 2.0) -- (9.1, 2.0);
+
+    % Servo Rail Output Block
+    \draw[draw=pwrHigh, fill=white, line width=1.1pt, rounded corners=3pt] (20.0, 5.4) rectangle (24.0, 7.8);
+    \node[modtitle, color=pwrHigh] at (22.0, 7.25) {TO SHEET 3:};
+    \node[font=\footnotesize\bfseries, color=icBorder] at (22.0, 6.65) {PCA9685 \texttt{V+} / \texttt{GND}};
+    \node[modsub] at (22.0, 6.0) {\textbf{V\_SERVO} (5--6\,V, 5\,A)\\12 Servos Only};
+
+    % ---- 4. MIDDLE RAIL: Mini-360 / MP1584EN Isolated Logic Bus (5.00V) ----
+    \draw[draw=pwrLogic, fill=icFill, line width=1.1pt, rounded corners=3pt]
+        (10.0, 2.3) rectangle (14.2, 4.7);
+    \node[modtitle, color=pwrLogic] at (12.1, 4.25) {U2: Mini-360 / MP1584};
+    \node[modsub] at (12.1, 3.45) {Isolated Logic Rail\\\textbf{5.00\,V} (1.8\,A cont.)\\{\tiny(Lock trimpot w/ hot glue)}};
+    \coordinate (m360_inp)  at (10.0, 4.1);
+    \coordinate (m360_inm)  at (10.0, 2.7);
+    \coordinate (m360_outp) at (14.2, 4.1);
+    \coordinate (m360_outm) at (14.2, 2.7);
+    \node[pinlbl, anchor=west] at (10.05, 4.1) {IN+};
+    \node[pinlbl, anchor=west] at (10.05, 2.7) {IN-};
+    \node[pinlbl, anchor=east] at (14.15, 4.1) {OUT+};
+    \node[pinlbl, anchor=east] at (14.15, 2.7) {OUT-};
+
+    \draw[wireHigh] (vin_bus) |- (m360_inp);
+    \draw[wireGnd]  (m360_inm) -- (9.1, 2.7) to[short, -*] (9.1, 2.0);
+
+    % C3 (470uF) + C4 (100nF) on 5V Logic Rail
+    \draw[wireLogic] (m360_outp) -- (16.2, 4.1) to[eC, *-, l_={\scriptsize\shortstack[r]{\textbf{C3}\\470\,$\mu$F\\16\,V}}] (16.2, 2.7);
+    \draw[wireLogic] (16.2, 4.1) -- (18.0, 4.1) to[C, *-, l^={\scriptsize\shortstack[l]{\textbf{C4}\\100\,nF}}] (18.0, 2.7);
+    \draw[wireLogic] (18.0, 4.1) -- (20.0, 4.1);
+    \draw[wireGnd]   (m360_outm) -- (16.2, 2.7) to[short, *-*] (18.0, 2.7) -- (20.0, 2.7);
+    \draw[wireGnd]   (14.7, 2.7) to[short, *-*] (14.7, 2.0);
+
+    % ESP32 5V -> 3.3V Block
+    \draw[draw=pwrLogic, fill=white, line width=1.1pt, rounded corners=3pt] (20.0, 2.3) rectangle (24.0, 4.7);
+    \node[modtitle, color=pwrLogic] at (22.0, 4.25) {TO SHEET 3:};
+    \node[font=\footnotesize\bfseries, color=icBorder] at (22.0, 3.65) {ESP32 \texttt{5V (VIN)}};
+    \node[modsub] at (22.0, 2.95) {Onboard LDO $\rightarrow$ \textbf{+3.3\,V}\\(PCA \texttt{VCC}, IMU, OLED)};
+
+    % ---- 5. BOTTOM RAIL: 12V-Safe Battery / Input Voltage Sense Divider ----
+    \draw[wireSense] (vin_bus) -- (8.4, 0.7) -- (9.8, 0.7);
+    \draw[wireSense] (9.8, 0.7) to[R, l={\scriptsize\textbf{R1}}, a={\scriptsize 10\,k$\Omega$ (1\%)}] (12.8, 0.7);
+    \coordinate (vadc_node) at (13.6, 0.7);
+    \draw[wireSense] (12.8, 0.7) -- (vadc_node);
+    % R2 to GND
+    \draw[wireSense] (vadc_node) to[R, *-, l_={\scriptsize\shortstack[r]{\textbf{R2}\\3.3\,k$\Omega$\\(1\%)}}] (13.6, -1.4);
+    % C6 RC Filter Cap in parallel with R2 (label on right)
+    \draw[wireSense] (vadc_node) -- (16.2, 0.7) to[C, *-, l^={\scriptsize\shortstack[l]{\textbf{C6}\\100\,nF\\(RC Filter)}}] (16.2, -1.4);
+    \draw[wireGnd]   (13.6, -1.4) -- (16.2, -1.4);
+    \draw[wireGnd]   (14.7, -1.4) to[short, *-*] (14.7, 2.0);
+    \draw[wireGnd]   (13.6, -1.4) node[ground]{};
+
+    % V_ADC output arrow to Sheet 3
+    \draw[wireSense, ->, >=Latex] (16.2, 0.7) -- (20.0, 0.7)
+        node[midway, above, font=\scriptsize\bfseries, color=sigSense] {$V_{\text{ADC}}$ Sense};
+    \draw[draw=sigSense, fill=white, line width=1.0pt, rounded corners=3pt] (20.0, -0.3) rectangle (24.0, 1.5);
+    \node[modtitle, color=sigSense] at (22.0, 1.1) {TO SHEET 3:};
+    \node[font=\footnotesize\bfseries, color=icBorder] at (22.0, 0.55) {ESP32 \texttt{GPIO 34}};
+    \node[modsub] at (22.0, 0.05) {(\texttt{ADC1\_CH6}, Input-Only)};
+
+    % ---- 6. Engineering Note Box (Positioned cleanly below diagram) ----
+    \node[draw=icBorder!50, fill=noteBg, rounded corners=4pt, inner sep=7pt, anchor=north west,
+          text width=24.4cm, font=\scriptsize, align=left] at (-0.8, -2.2) {%
+        \textbf{\color{icBorder}POWER \& ADC DESIGN NOTES:}\\[2pt]
+        $\bullet$ \textbf{Why \texttt{R2 = 3.3\,k$\Omega$} (upgraded from 4.7\,k$\Omega$):} $V_{\text{ADC}} = V_{\text{IN}} \cdot \frac{3.3}{10 + 3.3} = 0.2481\,V_{\text{IN}}$.
+        At \textbf{12.0\,V} bench supply, $V_{\text{ADC}} = \mathbf{2.98\,V}$ (safely below ESP32's 3.3\,V max, whereas 4.7\,k$\Omega$ gave 3.84\,V!).
+        At 2S full (\textbf{8.4\,V}): 2.08\,V; at 2S cutoff (\textbf{6.6\,V}): 1.64\,V.\\
+        $\bullet$ \textbf{Star Ground:} All high-current returns (\texttt{J1(-)}, \texttt{XL4015 IN-}, \texttt{Mini-360 IN-}) meet at one physical node so 4\,A servo spikes never induce ground-bounce across the ESP32 or ADC divider.
     };
 
-    \node[modbox, minimum width=3.5cm, minimum height=3.6cm] (mcu) at (0, 1.5) {
-        \textbf{ESP32-S3-CAM}\\[6pt]
-        Core 0: Video Stream\\
-        Core 1: 50\,Hz IK + Gait\\[6pt]
-        \texttt{SDA / SCL} (3.3\,V)\\
-        \texttt{GPIO} $\rightarrow$ \texttt{OE}\\
-        \texttt{ADC} $\leftarrow$ Battery
-    };
-    \draw[<->, line width=1.3pt, primary] (cam.south) -- node[right, font=\scriptsize, color=primary] {DVP} (mcu.north);
-
-    \node[modbox, draw=muted, fill=white, dashed, minimum width=3.5cm, minimum height=1.15cm] (pc) at (0, -2.1) {
-        \textbf{Offboard ROS 2 PC}\\VIO/SLAM + Gamepad
-    };
-    \draw[<->, dashed, line width=1.2pt, muted] (mcu.south) -- node[right, font=\scriptsize, color=muted] {Wi-Fi UDP} (pc.north);
-
-    % ---- Middle Column: IMU, PCA9685 & OLED ----
-    \node[imubox, minimum width=3.4cm, minimum height=1.25cm] (imu) at (6.5, 5.0) {
-        \textbf{ICM-20948 IMU}\\
-        9-DoF $\cdot$ I2C \texttt{0x68}
-    };
-
-    \node[modbox, minimum width=3.4cm, minimum height=3.1cm] (pca) at (6.5, 1.45) {
-        \textbf{PCA9685}\\
-        16-Ch PWM (50\,Hz)\\[5pt]
-        I2C Addr: \texttt{0x40}\\
-        \texttt{VCC} = 3.3\,V\\
-        \texttt{V+} = 5\,V / 6\,V
-    };
-
-    \node[imubox, minimum width=3.4cm, minimum height=1.25cm] (oled) at (6.5, -1.9) {
-        \textbf{OLED 0.96" (SSD1306)}\\
-        128$\times$64 $\cdot$ I2C \texttt{0x3C}\\
-        {\scriptsize Eyes + Wi-Fi/Battery}
-    };
-
-    % ---- I2C Bus (Clean 3-device bus) ----
-    \coordinate (i2cNode) at (3.45, 2.15);
-    \draw[i2c] (mcu.east |- 0, 2.15) -- (pca.west |- 0, 2.15);
-    \draw[->, line width=1.4pt, logic] (i2cNode) |- (imu.west);
-    \draw[->, line width=1.4pt, logic] (i2cNode) -- (3.45, -1.9) -- (oled.west);
-    \fill[logic] (i2cNode) circle (2.8pt);
-    \node[font=\scriptsize\bfseries, color=logic, above=3pt] at (2.65, 2.2) {3.3\,V I2C};
-    \node[font=\scriptsize, color=logic, below=3pt] at (2.65, 2.1) {\texttt{SDA}, \texttt{SCL}};
-
-    % ---- Safety Cutoff Line ----
-    \draw[ctrl] (mcu.east |- 0, 0.55) -- (pca.west |- 0, 0.55);
-    \node[font=\tiny, color=primary, align=center, below=3pt] at (2.55, 0.55) {\texttt{GPIO} $\rightarrow$ \texttt{OE}\\(10\,k$\Omega$ pull-up)};
-
-    % ---- Right Column: 4 Spacious Leg Cards ----
-    \node[legbox] (leg1) at (13.3, 5.0) {
-        \textbf{\color{primary}Leg 1 -- Front-Left (FL)}\\[2pt]
-        Ch 0: Coxa $J_{1,1}$ (SG90)\\
-        \textcolor{accent}{\textbf{Ch 1: Femur $J_{1,2}$ (MG90S)}}\\
-        Ch 2: Tibia $J_{1,3}$ (SG90)
-    };
-
-    \node[legbox] (leg2) at (13.3, 2.75) {
-        \textbf{\color{primary}Leg 2 -- Front-Right (FR)}\\[2pt]
-        Ch 3: Coxa $J_{2,1}$ (SG90)\\
-        \textcolor{accent}{\textbf{Ch 4: Femur $J_{2,2}$ (MG90S)}}\\
-        Ch 5: Tibia $J_{2,3}$ (SG90)
-    };
-
-    \node[legbox] (leg3) at (13.3, 0.5) {
-        \textbf{\color{primary}Leg 3 -- Rear-Left (RL)}\\[2pt]
-        Ch 6: Coxa $J_{3,1}$ (SG90)\\
-        \textcolor{accent}{\textbf{Ch 7: Femur $J_{3,2}$ (MG90S)}}\\
-        Ch 8: Tibia $J_{3,3}$ (SG90)
-    };
-
-    \node[legbox] (leg4) at (13.3, -1.75) {
-        \textbf{\color{primary}Leg 4 -- Rear-Right (RR)}\\[2pt]
-        Ch 9: Coxa $J_{4,1}$ (SG90)\\
-        \textcolor{accent}{\textbf{Ch 10: Femur $J_{4,2}$ (MG90S)}}\\
-        Ch 11: Tibia $J_{4,3}$ (SG90)
-    };
-
-    % ---- Clean Fan-out Bus from PCA9685 ----
-    \coordinate (busX) at (10.0, 1.45);
-    \draw[line width=1.4pt, primary!80] (pca.east) -- (busX);
-    \draw[pwm] (busX) |- (leg1.west);
-    \draw[pwm] (busX) |- (leg2.west);
-    \draw[pwm] (busX) |- (leg3.west);
-    \draw[pwm] (busX) |- (leg4.west);
-    \fill[primary!80] (busX) circle (2.5pt);
-    \node[font=\tiny\bfseries, color=primary, align=center, above=6pt] at (9.1, 1.45) {50\,Hz PWM\\+ \texttt{V+} / \texttt{GND}};
-
-\end{tikzpicture}
+\end{circuitikz}
 \end{center}
 
-\vspace{0.8cm}
+\newpage
+
+% ============================================================================
+% SHEET 3: MAIN ROBOT BOARD — ESP32, 3.3V I2C BUS & 12-SERVO MAP
+% ============================================================================
+\sheetheader{3 / 4}{Main Board Schematic (Part B): ESP32 Controller, 3.3\,V I2C Bus \& 12-Servo Map}{%
+    ESP32-WROOM-32 (Phase 1) w/ ESP32-S3-CAM Pin Notes $\cdot$ 400\,kHz 3.3\,V I2C Bus $\cdot$ Hardware Safety Cutoff (\texttt{OE}) $\cdot$ Hybrid SG90/MG90S%
+}
 
 \begin{center}
+\begin{circuitikz}[
+    scale=0.88, transform shape,
+    wireHigh/.style={line width=1.4pt, pwrHigh},
+    wireLogic/.style={line width=1.2pt, pwrLogic},
+    wireI2C/.style={line width=1.1pt, sigI2C},
+    wireCtrl/.style={line width=1.0pt, sigCtrl},
+    wireSense/.style={line width=1.0pt, sigSense},
+    wireGnd/.style={line width=1.2pt, gndCol},
+    pinlbl/.style={font=\tiny\ttfamily, inner sep=1.5pt},
+    modtitle/.style={font=\footnotesize\bfseries, color=icBorder, align=center},
+    modsub/.style={font=\scriptsize, color=muted, align=center}
+]
+
+    % ---- 1. ESP32-WROOM-32 DevKit V1 (Left) ----
+    \draw[draw=icBorder, fill=icFill, line width=1.2pt, rounded corners=3pt]
+        (0.0, 0.4) rectangle (5.2, 6.8);
+    \node[modtitle] at (2.6, 6.35) {U3: ESP32-WROOM-32};
+    \node[modsub] at (2.6, 5.65) {DevKit V1 (Phase 1)\\{\tiny(Phase 2: ESP32-S3-CAM N16R8)}};
+
+    \node[font=\tiny, color=muted, align=left, text width=4.6cm] at (2.6, 1.35) {
+        \textbf{S3-CAM Pin Notes:}\\
+        I2C: configurable (e.g. GPIO 1/2)\\
+        OE: any free GPIO $\cdot$ ADC: ADC1 ch
+    };
+
+    % Left-side power/sense inputs from Sheet 2
+    \coordinate (esp_5v)  at (0.0, 4.8);
+    \coordinate (esp_gnd) at (0.0, 4.0);
+    \coordinate (esp_adc) at (0.0, 3.0);
+    \node[pinlbl, anchor=west, color=pwrLogic] at (0.05, 4.8) {5V (VIN)};
+    \node[pinlbl, anchor=west, color=gndCol]   at (0.05, 4.0) {GND};
+    \node[pinlbl, anchor=west, color=sigSense] at (0.05, 3.0) {GPIO 34 (ADC1)};
+
+    \draw[wireLogic, <-, >=Latex] (esp_5v) -- (-1.6, 4.8) node[left, font=\tiny\bfseries, color=pwrLogic] {+5.0\,V (Sh. 2)};
+    \draw[wireGnd] (esp_gnd) -- (-1.2, 4.0) node[ground]{};
+    \draw[wireSense, <-, >=Latex] (esp_adc) -- (-1.6, 3.0) node[left, font=\tiny\bfseries, color=sigSense] {$V_{\text{ADC}}$ (Sh. 2)};
+
+    % Right-side outputs of ESP32
+    \coordinate (esp_3v3) at (5.2, 5.0);
+    \coordinate (esp_sda) at (5.2, 4.1);
+    \coordinate (esp_scl) at (5.2, 3.4);
+    \coordinate (esp_oe)  at (5.2, 2.4);
+    \node[pinlbl, anchor=east, color=pwrLogic] at (5.15, 5.0) {3V3 OUT};
+    \node[pinlbl, anchor=east, color=sigI2C]   at (5.15, 4.1) {GPIO 21 (SDA)};
+    \node[pinlbl, anchor=east, color=sigI2C]   at (5.15, 3.4) {GPIO 22 (SCL)};
+    \node[pinlbl, anchor=east, color=sigCtrl]  at (5.15, 2.4) {GPIO 25 (OE)};
+
+    % ---- 2. Shared 3.3V Logic Rail + C5 Ceramic Bypass + I2C Trunk ----
+    \coordinate (bus_3v3) at (7.4, 5.0);
+    \coordinate (bus_sda) at (8.2, 4.1);
+    \coordinate (bus_scl) at (8.8, 3.4);
+
+    \draw[wireLogic] (esp_3v3) -- (bus_3v3) node[midway, above=2pt, font=\tiny\bfseries, color=pwrLogic] {+3.3\,V};
+    % C5: 100nF Ceramic Decoupling on 3.3V Bus (cleanly below-left of IMU)
+    \draw[wireLogic] (7.4, 7.6) -- (6.3, 7.6) to[C, l_={\tiny\shortstack[r]{\textbf{C5}\\100\,nF}}] (6.3, 6.2);
+    \draw[wireGnd]   (6.3, 6.2) node[ground]{};
+
+    % Vertical Bus Spines
+    \draw[wireLogic] (7.4, 0.2) -- (7.4, 7.6);
+    \draw[wireI2C]   (esp_sda) -- (bus_sda) (8.2, -0.3) -- (8.2, 7.1);
+    \draw[wireI2C]   (esp_scl) -- (bus_scl) (8.8, -0.8) -- (8.8, 6.6);
+    \fill[pwrLogic] (bus_3v3) circle (2.2pt);
+    \fill[pwrLogic] (7.4, 7.6) circle (2.2pt);
+    \fill[sigI2C]   (bus_sda) circle (2.2pt);
+    \fill[sigI2C]   (bus_scl) circle (2.2pt);
+
+    \node[font=\tiny\bfseries, color=sigI2C, rotate=90] at (8.5, 5.65) {400\,kHz I2C};
+
+    % ---- 3. IMU Breakout (Top Middle) ----
+    \draw[draw=pwrLogic, fill=icFill, line width=1.0pt, rounded corners=3pt]
+        (10.4, 6.0) rectangle (15.4, 8.0);
+    \node[modtitle, color=pwrLogic] at (12.9, 7.55) {U4: IMU (MPU-6050 / ICM-20948)};
+    \node[modsub] at (12.9, 6.75) {3.3\,V I2C $\cdot$ Addr \texttt{0x68} (\texttt{AD0}=GND)\\100--200\,Hz Raw Accel/Gyro};
+    \node[pinlbl, anchor=west, color=pwrLogic] at (10.45, 7.6) {VDD};
+    \node[pinlbl, anchor=west, color=sigI2C]   at (10.45, 7.1) {SDA};
+    \node[pinlbl, anchor=west, color=sigI2C]   at (10.45, 6.6) {SCL};
+    \node[pinlbl, anchor=west, color=gndCol]   at (10.45, 6.2) {GND};
+    \draw[wireLogic] (7.4, 7.6) -- (10.4, 7.6);
+    \draw[wireI2C]   (8.2, 7.1) -- (10.4, 7.1);
+    \draw[wireI2C]   (8.8, 6.6) -- (10.4, 6.6);
+    \draw[wireGnd]   (10.4, 6.2) -- (9.6, 6.2) node[ground]{};
+
+    % ---- 4. PCA9685 PWM Driver (Center Middle) ----
+    \draw[draw=icBorder, fill=icFill, line width=1.1pt, rounded corners=3pt]
+        (10.4, 1.8) rectangle (15.4, 5.4);
+    \node[modtitle] at (12.9, 4.95) {U5: PCA9685};
+    \node[modsub] at (12.9, 4.25) {16-Ch 12-Bit PWM (50\,Hz)\\I2C Addr: \texttt{0x40}\\{\tiny Onboard 220\,$\Omega$ PWM series R}};
+
+    \node[pinlbl, anchor=west, color=pwrLogic] at (10.45, 5.0) {VCC (3.3V!)};
+    \node[pinlbl, anchor=west, color=sigI2C]   at (10.45, 4.1) {SDA};
+    \node[pinlbl, anchor=west, color=sigI2C]   at (10.45, 3.4) {SCL};
+    \node[pinlbl, anchor=west, color=sigCtrl]  at (10.45, 2.4) {$\overline{\text{OE}}$};
+    \node[pinlbl, anchor=west, color=gndCol]   at (10.45, 2.0) {GND};
+
+    % V+ servo rail entry at bottom-right of PCA9685 (zero collision with Leg 4 wire)
+    \coordinate (pca_vp_in) at (14.4, 1.8);
+    \draw[wireHigh, <-, >=Latex] (pca_vp_in) -- (14.4, 1.25) -- (16.2, 1.25)
+        node[below, font=\tiny\bfseries, color=pwrHigh, align=center] at (15.8, 1.22) {V\_SERVO 5--6\,V\\(Sh. 2)};
+    \node[pinlbl, anchor=south, color=pwrHigh] at (14.4, 1.82) {V+ Term};
+
+    \draw[wireLogic] (7.4, 5.0) to[short, *-] (10.4, 5.0);
+    \draw[wireI2C]   (8.2, 4.1) to[short, *-] (10.4, 4.1);
+    \draw[wireI2C]   (8.8, 3.4) to[short, *-] (10.4, 3.4);
+    \draw[wireGnd]   (10.4, 2.0) -- (9.6, 2.0) node[ground]{};
+
+    % OE Safety Cutoff Line + R3 = 10k Pull-up to 3.3V
+    \draw[wireCtrl] (esp_oe) -- (10.4, 2.4);
+    \draw[wireCtrl] (6.4, 2.4) to[R, *-, l_={\tiny\shortstack[r]{\textbf{R3}\\10\,k$\Omega$}}] (6.4, 5.0) to[short, -*] (6.4, 5.0);
+
+    % ---- 5. OLED 0.96" SSD1306 (Bottom Middle) ----
+    \draw[draw=pwrLogic, fill=icFill, line width=1.0pt, rounded corners=3pt]
+        (10.4, -1.3) rectangle (15.4, 0.7);
+    \node[modtitle, color=pwrLogic] at (12.9, 0.25) {U6: OLED 0.96" (SSD1306)};
+    \node[modsub] at (12.9, -0.55) {128$\times$64 $\cdot$ 3.3\,V I2C $\cdot$ \texttt{0x3C}\\Eyes + IP / Battery Status};
+    \node[pinlbl, anchor=west, color=pwrLogic] at (10.45, 0.2)  {VCC};
+    \node[pinlbl, anchor=west, color=sigI2C]   at (10.45, -0.3) {SDA};
+    \node[pinlbl, anchor=west, color=sigI2C]   at (10.45, -0.8) {SCL};
+    \node[pinlbl, anchor=west, color=gndCol]   at (10.45, -1.1) {GND};
+    \draw[wireLogic] (7.4, 0.2)  -- (10.4, 0.2);
+    \draw[wireI2C]   (8.2, -0.3) -- (10.4, -0.3);
+    \draw[wireI2C]   (8.8, -0.8) -- (10.4, -0.8);
+    \draw[wireGnd]   (10.4, -1.1) -- (9.6, -1.1) node[ground]{};
+
+    % ---- 6. 12-Servo 3-Pin Connector Banks (Right) ----
+    \coordinate (pwm_bus) at (18.0, 3.5);
+    \draw[line width=1.8pt, icBorder] (15.4, 3.5) -- (pwm_bus)
+        node[midway, above=2pt, font=\tiny\bfseries, color=icBorder] {12$\times$ (PWM / V+ / GND)};
+    \fill[icBorder] (pwm_bus) circle (2.6pt);
+
+    % Helper style for leg banks
+    \tikzset{legcard/.style={draw=icBorder!80, fill=white, thick, rounded corners=3pt,
+                             minimum width=5.6cm, minimum height=1.65cm, align=left, font=\scriptsize}}
+
+    \node[legcard] (leg1) at (21.6, 6.8) {%
+        \textbf{\color{icBorder}Leg 1 --- Front-Left (FL) [Bank 0--3]}\\[1pt]
+        \texttt{CH0}: Body $J_{1,1}$ --- SG90 {\tiny(PWM, V+, GND)}\\
+        \textcolor{pwrHigh}{\textbf{\texttt{CH1}: Coxa/Femur $J_{1,2}$ --- MG90S}} {\tiny(Load)}\\
+        \texttt{CH2}: Tibia $J_{1,3}$ --- SG90 \quad {\tiny\color{muted}(\texttt{CH3}: NC)}
+    };
+    \node[legcard] (leg2) at (21.6, 4.6) {%
+        \textbf{\color{icBorder}Leg 2 --- Front-Right (FR) [Bank 4--7]}\\[1pt]
+        \texttt{CH4}: Body $J_{2,1}$ --- SG90 {\tiny(PWM, V+, GND)}\\
+        \textcolor{pwrHigh}{\textbf{\texttt{CH5}: Coxa/Femur $J_{2,2}$ --- MG90S}} {\tiny(Load)}\\
+        \texttt{CH6}: Tibia $J_{2,3}$ --- SG90 \quad {\tiny\color{muted}(\texttt{CH7}: NC)}
+    };
+    \node[legcard] (leg3) at (21.6, 2.4) {%
+        \textbf{\color{icBorder}Leg 3 --- Rear-Left (RL) [Bank 8--11]}\\[1pt]
+        \texttt{CH8}: Body $J_{3,1}$ --- SG90 {\tiny(PWM, V+, GND)}\\
+        \textcolor{pwrHigh}{\textbf{\texttt{CH9}: Coxa/Femur $J_{3,2}$ --- MG90S}} {\tiny(Load)}\\
+        \texttt{CH10}: Tibia $J_{3,3}$ --- SG90 \quad {\tiny\color{muted}(\texttt{CH11}: NC)}
+    };
+    \node[legcard] (leg4) at (21.6, 0.2) {%
+        \textbf{\color{icBorder}Leg 4 --- Rear-Right (RR) [Bank 12--15]}\\[1pt]
+        \texttt{CH12}: Body $J_{4,1}$ --- SG90 {\tiny(PWM, V+, GND)}\\
+        \textcolor{pwrHigh}{\textbf{\texttt{CH13}: Coxa/Femur $J_{4,2}$ --- MG90S}} {\tiny(Load)}\\
+        \texttt{CH14}: Tibia $J_{4,3}$ --- SG90 \quad {\tiny\color{muted}(\texttt{CH15}: NC)}
+    };
+
+    \draw[->, >=Latex, thick, icBorder] (pwm_bus) |- (leg1.west);
+    \draw[->, >=Latex, thick, icBorder] (pwm_bus) |- (leg2.west);
+    \draw[->, >=Latex, thick, icBorder] (pwm_bus) |- (leg3.west);
+    \draw[->, >=Latex, thick, icBorder] (pwm_bus) |- (leg4.west);
+
+    % ---- 7. I2C Pull-Up & Logic Level Callout (Cleanly below diagram) ----
+    \node[draw=icBorder!50, fill=noteBg, rounded corners=4pt, inner sep=7pt, anchor=north west,
+          text width=25.4cm, font=\scriptsize, align=left] at (-1.4, -2.0) {%
+        \textbf{\color{icBorder}I2C \& SAFETY NOTES:}\\[2pt]
+        $\bullet$ \textbf{No External I2C Pull-Ups:} PCA9685, MPU-6050/ICM-20948, and OLED breakouts already include onboard 4.7--10\,k$\Omega$ pull-ups to 3.3\,V (combined $R_{\text{eq}} \approx 2.2\text{--}3.3\,\text{k}\Omega$, ideal for 400\,kHz Fast Mode).\\
+        $\bullet$ \textbf{Active-Low \texttt{OE}:} \texttt{R3} pulls \texttt{OE} HIGH during boot/reset so all 12 servos stay off until firmware pulls \texttt{GPIO 25} LOW (and cuts power if $V_{\text{bat}} < 6.6\,\text{V}$).
+    };
+
+\end{circuitikz}
+\end{center}
+
+\newpage
+
+% ============================================================================
+% SHEET 4: EXTERNAL COMPONENT ENGINEERING RATIONALE TABLE
+% ============================================================================
+\sheetheader{4 / 4}{External Component Reference \& Engineering Rationale}{%
+    Why Every External Passive Component Beyond the Pre-Built Breakout Boards / Kits Is Required%
+}
+
+\vspace{0.2cm}
+\noindent
+\begin{footnotesize}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{} >{\bfseries\ttfamily}l l l >{\raggedright\arraybackslash}X @{}}
+    \toprule
+    \textbf{Ref} & \textbf{Value / Rating} & \textbf{Placement} & \textbf{Engineering Purpose (Why It Is Needed Beyond the Breakout Boards)} \\
+    \midrule
+    C1 & 1000\,$\mu$F, 16\,V (Electrolytic) & PCA9685 \texttt{V+} to \texttt{GND} (right at terminal block) &
+        \textbf{Servo Bulk Energy Reservoir:} When multiple SG90/MG90S motors start or reverse simultaneously, they draw sharp 2--4\,A current spikes faster than the XL4015 feedback loop and wiring inductance can respond. \texttt{C1} supplies this instantaneous surge locally, preventing \texttt{V+} voltage sags, servo jitter, and buck-converter trips. \\
+    C2 & 100\,nF (\texttt{104}), 50\,V (Ceramic) & In parallel with \texttt{C1} (\texttt{V+} to \texttt{GND}) &
+        \textbf{High-Frequency Noise Bypass:} Large aluminum electrolytic capacitors (\texttt{C1}) have high internal inductance (ESL) and ESR at MHz frequencies. A ceramic \texttt{100\,nF} cap in parallel shunts high-frequency DC-motor commutator brush noise and XL4015 switching harmonics directly to ground. \\
+    C3 & 470\,$\mu$F (or 220--470\,$\mu$F), 16\,V (Electrolytic) & Mini-360 / MP1584EN \texttt{5\,V OUT} to \texttt{GND} &
+        \textbf{ESP32 Wi-Fi TX Surge Buffer:} ESP32 2.4\,GHz Wi-Fi transmission bursts draw sudden 350--500\,mA spikes. Mini-360 modules use tiny onboard ceramic caps that can dip under Wi-Fi bursts; \texttt{C3} holds the 5.0\,V rail rock-solid so the ESP32 never triggers a brownout reset (\texttt{BOD}). \\
+    C4 & 100\,nF (\texttt{104}), 50\,V (Ceramic) & In parallel with \texttt{C3} (close to ESP32 \texttt{5V} pin) &
+        \textbf{Switching Ripple Filter:} Suppresses high-frequency switching ripple ($\sim$340\,kHz--1.5\,MHz) from the Mini-360/MP1584EN buck converter before it reaches the ESP32's onboard 3.3\,V LDO regulator. \\
+    C5 & 100\,nF (\texttt{104}), 50\,V (Ceramic) & \texttt{3.3\,V} logic rail to \texttt{GND} (near IMU / PCA9685 \texttt{VCC}) &
+        \textbf{Digital Logic Decoupling:} Stabilizes the shared 3.3\,V rail against fast 400\,kHz I2C edge currents and OLED pixel-refresh transients, keeping IMU accelerometer/gyro readings clean. \\
+    C6 & 100\,nF (\texttt{104}), 50\,V (Ceramic) & Across \texttt{R2} (\texttt{V\_ADC} to \texttt{GND}) &
+        \textbf{ADC Anti-Aliasing \& Charge Reservoir:} Forms an RC low-pass filter with \texttt{R1$\parallel$R2} ($f_c \approx 640\,\text{Hz}$) that filters out servo PWM switching noise on $V_{\text{IN}}$ and supplies the brief sampling charge needed by the ESP32's SAR ADC input capacitor for accurate voltage readings. \\
+    R1, R2 & 10\,k$\Omega$ + 3.3\,k$\Omega$ (1\% Metal Film, 1/4\,W) & $V_{\text{IN}} \rightarrow$ \texttt{R1} $\rightarrow$ \texttt{GPIO 34} $\rightarrow$ \texttt{R2} $\rightarrow$ \texttt{GND} &
+        \textbf{12\,V-Safe Input Voltage Divider:} Scales both the 2S battery (6.6--8.4\,V $\rightarrow$ 1.64--2.08\,V) and the 12\,V bench supply (12.0\,V $\rightarrow$ 2.98\,V) safely below the ESP32's 3.3\,V ADC limit so firmware can monitor battery level and enforce the 6.6\,V undervoltage cutoff without risking pin damage on 12\,V bench power. \\
+    R3 & 10\,k$\Omega$ (1\% or 5\%, 1/4\,W) & PCA9685 \texttt{OE} to \texttt{3.3\,V} (or \texttt{5\,V} on UNO) &
+        \textbf{Fail-Safe Boot Pull-Up:} On reset/boot, MCU GPIOs float as high-impedance inputs. Because PCA9685 \texttt{OE} is active-low, a floating pin could randomly enable servos and cause violent leg kicks during power-up. \texttt{R3} forces \texttt{OE} HIGH (all 12 servos disabled) until firmware initializes I2C and intentionally pulls \texttt{OE} LOW. \\
+    SW1 & SPST Toggle / Rocker ($\ge$5\,A DC) & In series on \texttt{J1(+)} $\rightarrow$ $V_{\text{IN}}$ bus &
+        \textbf{Emergency Mechanical Kill Switch:} Provides an instant, accessible hardware cutoff for both the servo and logic rails during bench tests or runaway gait tuning without having to yank the P4 barrel plug. \\
+    J1 & P4 (5.5$\times$2.1\,mm) 5\,A Screw-Terminal Female & Chassis power entry (also \texttt{STAR GND} node) &
+        \textbf{Single Shared Power Input:} Physically prevents connecting the 2$\times$18650 battery and 12\,V bench supply simultaneously (eliminating back-feed hazards and diode voltage drops) while providing a 5\,A-rated mechanical anchor for the Star Ground junction. \\
+    \bottomrule
+\end{tabularx}
+\end{footnotesize}
+
+\vspace{0.35cm}
+\noindent
 \begin{tikzpicture}
-\node[draw=primary!30, fill=bgbox, rounded corners=5pt, inner sep=8pt, text width=15.5cm, font=\small, align=center] {
-    \textbf{Actuator Color Code:} \quad
-    8$\times$ \textbf{SG90} (Coxa $J_{i,1}$ \& Tibia $J_{i,3}$) \quad|\quad
-    \textcolor{accent}{\textbf{4$\times$ MG90S (Load-Bearing Femur $J_{i,2}$)}}
+\node[draw=icBorder!50, fill=noteBg, rounded corners=4pt, inner sep=7pt, text width=\textwidth-14pt, font=\scriptsize, align=left] {%
+    \textbf{\color{icBorder}What You Do \textit{NOT} Need Externally (Already Built Into the Breakout Modules):}
+    \textbf{(1) I2C Pull-Up Resistors:} PCA9685, MPU-6050/ICM-20948, and SSD1306 breakouts already include onboard 4.7--10\,k$\Omega$ pull-ups to their \texttt{VCC/VDD} pin (3.3\,V on ESP32; 5\,V on UNO). Adding extra external pull-ups can drop bus resistance too low.
+    \textbf{(2) Servo PWM Series Resistors:} The PCA9685 breakout already has 220\,$\Omega$ series resistors on every channel output to protect the IC against short circuits.
+    \textbf{(3) Power-ORing Schottky Diodes:} Not needed because \texttt{J1} enforces connecting only one source (battery \textit{or} 12\,V bench adapter) at a time.
 };
 \end{tikzpicture}
-\end{center}
 
 \end{document}

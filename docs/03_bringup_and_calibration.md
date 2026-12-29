@@ -54,7 +54,7 @@ Before bolting any servo into the 3D-printed chassis:
 
 ## Step 6 — Undervoltage Cutoff & First Stand-Up
 
-1. **Battery divider & cutoff test:** Verify the ADC reading of the `10 kΩ / 4.7 kΩ` voltage divider matches your multimeter reading of $V_{\text{bat}}$. Confirm that when $V_{\text{bat}} < 6.6\text{ V}$ (3.3 V/cell), firmware drives PCA9685 `OE` HIGH to disable all 12 servos.
+1. **Battery divider & cutoff test:** Verify the ADC reading of the `10 kΩ / 3.3 kΩ` voltage divider matches your multimeter reading of $V_{\text{IN}}$ (`2.98 V` on 12 V bench; `2.08 V` on 8.4 V 2S battery). Confirm that when $V_{\text{bat}} < 6.6\text{ V}$ (3.3 V/cell), firmware drives PCA9685 `OE` HIGH to disable all 12 servos.
 2. **First stand-up:** Start on the tethered `12 V` bench supply, command a slow ramp to nominal Crawl stance ($d = 45\text{ mm}$, $z = -65\text{ mm}$), and check XL4015 + servo temperatures before switching to the `2× 18650` battery pack.
 
 ---

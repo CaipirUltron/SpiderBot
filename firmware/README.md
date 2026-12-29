@@ -1,30 +1,45 @@
-# Spider Quadruped — Firmware & OLED Bring-Up Guide
+# Spider Quadruped — Firmware & Bench Bring-Up Guide
 
 PlatformIO firmware workspace for the 12-DoF Quadruped Spider Robot.
-Currently configured with a standalone **Arduino UNO + 0.96" I2C OLED (`SSD1306`)** bring-up environment (`env:uno_oled_test`) for testing the display, I2C bus, and the 4-eye parametric anime face rig before moving to the ESP32.
+Currently configured with two standalone **Arduino UNO** bring-up environments before moving to the ESP32:
+* **`env:uno_servo_test`** *(default)* — PCA9685 12-servo calibration CLI, YAML mechanical limits, live `↑`/`↓` `1 µs` nudging, and 4-beat crawl demo gait.
+* **`env:uno_oled_test`** — 0.96" I2C OLED (`SSD1306`) bring-up and 4-eye parametric anime face rig.
 
 ---
 
 ## 1. Project Layout
 
 ```text
+config/
+└── servo_calibration.yaml           # Single source of truth for per-joint channels, limits & neutral_us
+
 firmware/
-├── platformio.ini                   # Build environments, board config, and library dependencies
+├── platformio.ini                   # Build environments (uno_servo_test, uno_oled_test) & lib_deps
 ├── README.md                        # This guide
+├── scripts/
+│   └── gen_servo_calibration.py     # PlatformIO pre-build hook: YAML -> ServoCalibration.hpp
 ├── include/
-│   ├── config/HardwareCfg.hpp       # Baud rate, 400 kHz I2C clock, OLED size & addresses (0x3C/0x3D)
-│   ├── core/FaceRig.hpp             # Hardware-free 4-eye parametric rig API (moods, gaze, smoothing, blink)
-│   ├── drivers/DisplayDriver.hpp    # Pure SSD1306 OLED renderer (draws FaceState & bring-up slides)
-│   └── utils/I2cScanner.hpp         # Stateless 7-bit I2C bus scanner
+│   ├── config/
+│   │   ├── HardwareCfg.hpp          # Baud rate, 400 kHz I2C clock, OLED & PCA9685 constants
+│   │   └── ServoCalibration.hpp     # Auto-generated from config/servo_calibration.yaml (do not edit)
+│   ├── core/FaceRig.hpp             # Hardware-free 4-eye parametric rig API
+│   ├── drivers/
+│   │   ├── DisplayDriver.hpp        # Pure SSD1306 OLED renderer
+│   │   └── ServoDriver.hpp          # Pure PCA9685 16-ch microsecond PWM driver
+│   └── utils/I2cScanner.hpp         # Shared stateless 7-bit I2C bus scanner
 └── src/
-    ├── apps/oled_test_main.cpp      # UNO OLED bring-up app + interactive Serial Monitor CLI
+    ├── apps/
+    │   ├── oled_test_main.cpp       # UNO OLED bring-up app + interactive Serial Monitor CLI
+    │   └── servo_test_main.cpp      # UNO PCA9685 4-leg calibration CLI + crawl demo gait
     ├── core/FaceRig.cpp             # Parametric easing, clamping, auto-choreography & emotion presets
-    ├── drivers/DisplayDriver.cpp    # Framebuffer drawing (eyes, eyelids, catchlights, demo slides)
-    └── utils/I2cScanner.cpp         # I2C bus scan & Serial report implementation
+    ├── drivers/
+    │   ├── DisplayDriver.cpp        # Framebuffer drawing (eyes, eyelids, catchlights, demo slides)
+    │   └── ServoDriver.cpp          # PCA9685 microsecond PWM & safe per-channel clamping
+    └── utils/I2cScanner.cpp         # Shared I2C bus scan & Serial report implementation
 ```
 
 > **Why `build_src_filter` in `platformio.ini`?**
-> `[env:uno_oled_test]` explicitly lists only the 3 `.cpp` files above. When `[env:esp32dev]` is added later with `src/main.cpp` and servo/IMU/micro-ROS drivers, both environments coexist cleanly in `firmware/` without interfering with each other.
+> Each environment explicitly lists only its required `.cpp` files so `uno_servo_test`, `uno_oled_test`, and future `[env:esp32dev]` / `[env:esp32-s3-cam]` firmware coexist cleanly without interfering with each other.
 
 ---
 
@@ -177,3 +192,40 @@ Every eye is defined by 10 fixed-point (`int8_t` / `uint8_t`) parameters in `Eye
      ...
    ```
 4. Add a new `EyeMood` entry in [FaceRig.hpp](include/core/FaceRig.hpp) and paste those numbers into `FaceRig::buildMoodFace()` in [FaceRig.cpp](src/core/FaceRig.cpp).
+
+---
+
+## 8. Arduino UNO + PCA9685 12-Servo Calibration CLI (`env:uno_servo_test`)
+
+Select **`env:uno_servo_test`** in the VS Code PlatformIO status bar, then **Build (`✓`) → Upload (`→`) → Serial Monitor (`115200` baud)**.
+
+### Hardware Wiring & 4×4 PCA9685 Bank Map
+* **Logic (4 wires to UNO):** `PCA GND → UNO GND`, `PCA VCC → UNO 5V`, `PCA SDA → UNO A4`, `PCA SCL → UNO A5`. Leave `PCA OE` and side `V+` disconnected.
+* **Servo Power:** Feed **`5.00 V`** from the tuned `XL4015` buck (plus `100 nF` ceramic cap) into the `PCA9685` green `V+`/`GND` terminal block. *(Never connect `12 V` directly to `V+`!)*
+* **4×4 Bank Layout (1 bank of 4 channels per leg; `CH3, 7, 11, 15` unused):**
+
+| Leg | Alias | `J1` (Body) | `J2` (Coxa/Femur) | `J3` (Tibia) | Unused |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Leg 1** | `fl` | `CH00` | `CH01` | `CH02` | `CH03` |
+| **Leg 2** | `fr` | `CH04` | `CH05` | `CH06` | `CH07` |
+| **Leg 3** | `rl` | `CH08` | `CH09` | `CH10` | `CH11` |
+| **Leg 4** | `rr` | `CH12` | `CH13` | `CH14` | `CH15` |
+
+### Boot Behavior & YAML Calibration Workflow
+1. On boot, the UNO scans the I2C bus (`0x40`), initializes the `PCA9685` at `50 Hz`, and moves all 12 servos to their calibrated standing `neutral_us` values from [`config/servo_calibration.yaml`](../config/servo_calibration.yaml).
+2. Whenever you edit [`config/servo_calibration.yaml`](../config/servo_calibration.yaml) (`min_us`, `neutral_us`, `max_us`, `dir_sign`) and rebuild in PlatformIO, `scripts/gen_servo_calibration.py` automatically validates the bounds and regenerates `include/config/ServoCalibration.hpp`.
+
+### Serial Commands (`115200` baud, press `Enter` after commands except `↑`/`↓`)
+
+| Command | Example | Action |
+| :--- | :--- | :--- |
+| **`s <leg> <j> <us>`** | `s 1 2 1650` or `s fl 2 1650` | Set joint pulse width in microseconds (clamped to joint's YAML `[min_us..max_us]`) |
+| **`sel <leg> <j>`** | `sel 2 3` | Select active leg (`1–4` or `fl/fr/rl/rr`) and joint (`1–3` or `j1–j3`) |
+| **`↑` / `↓` arrows** | *(tap or hold, no Enter)* | Live fine nudge selected joint by **`+1 µs` / `-1 µs`** (updates single line in-place) |
+| **`+<us>` / `-<us>`** | `+25`, `-50` | Coarse nudge selected joint by `±us` |
+| **`n [leg [j]]`** | `n`, `n 1`, `n 1 2` | Move all 12, one leg, or one joint to calibrated standing `neutral_us` |
+| **`off [leg [j]]`** | `off`, `off 1`, `off 1 2` | Relax PWM (0% output / no torque) on all 12, one leg, or one joint |
+| **`gait [on\|off]`** | `gait`, `stop` | Toggle slow 4-beat crawl demo gait (`FL → RR → FR → RL`); `stop` returns to standing neutral |
+| **`unclamp [leg j\|all]`** | `unclamp`, `unclamp 1 2` | Bypass all `µs` limits on the selected joint (or specific joint / all) for limit discovery |
+| **`clamp [leg j\|all]`** | `clamp`, `clamp all` | Re-enable YAML `[min_us..max_us]` limits on the selected joint (or specific joint / all) |
+| **`p`** / **`?`** | `p`, `?` | Print all 4 legs / 12 joints with active `µs` & limits / reprint help menu |
