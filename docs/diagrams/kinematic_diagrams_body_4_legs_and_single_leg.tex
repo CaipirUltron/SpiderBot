@@ -1,242 +1,410 @@
-\documentclass[11pt, a4paper]{article}
-\usepackage[a4paper, margin=1.5cm]{geometry}
+\documentclass[10pt, a4paper]{article}
+\usepackage[a4paper, margin=1.2cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage[english]{babel}
-\usepackage[scaled=0.95]{helvet}
+\usepackage[scaled=0.94]{helvet}
 \renewcommand{\familydefault}{\sfdefault}
 \usepackage{amsmath, amssymb}
 \usepackage{xcolor}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta, calc, angles, quotes, positioning}
+\usetikzlibrary{arrows.meta, calc, positioning}
 
 \definecolor{primary}{RGB}{15, 76, 129}
-\definecolor{accent}{RGB}{192, 57, 43}
-\definecolor{muted}{RGB}{90, 100, 110}
+\definecolor{posCol}{RGB}{192, 57, 43}     % Positive (+) right-hand-rule rotation
+\definecolor{negCol}{RGB}{22, 128, 92}     % Negative (-) rotation
+\definecolor{frameCol}{RGB}{45, 55, 65}    % Reference frame axes
+\definecolor{muted}{RGB}{95, 105, 115}
 \definecolor{bgbox}{RGB}{244, 247, 250}
 
 \pagestyle{empty}
 
+% Helper: axis-into-page symbol (circle with X) at (#1,#2)
+\newcommand{\intopage}[2]{%
+    \begin{scope}[shift={(#1,#2)}]
+        \draw[thick, fill=white, draw=frameCol] (0,0) circle (0.14);
+        \draw[thick, frameCol] (-0.09,-0.09) -- (0.09,0.09);
+        \draw[thick, frameCol] (-0.09,0.09) -- (0.09,-0.09);
+    \end{scope}
+}
+
+% Helper: axis-out-of-page symbol (circle with dot) at (#1,#2)
+\newcommand{\outofpage}[2]{%
+    \begin{scope}[shift={(#1,#2)}]
+        \draw[thick, fill=white, draw=frameCol] (0,0) circle (0.14);
+        \fill[frameCol] (0,0) circle (0.055);
+    \end{scope}
+}
+
 \begin{document}
 
 \begin{center}
-    {\Large\bfseries\color{primary} 12-DoF Quadruped Spider Robot -- Kinematic Diagrams}\\[4pt]
-    {\small\color{muted} Body Frame $\mathcal{F}_B$ (CM Origin), Mounting Offsets $o_i$, and $i$-th Leg 3-DoF Geometry}
+    {\Large\bfseries\color{primary} 12-DoF Quadruped Spider Robot -- Kinematic Diagrams}\\[3pt]
+    {\small\color{muted} Right-Hand Rule Conventions $\cdot$ Rest/Zero Configuration ($q_{i,1} = q_{i,2} = q_{i,3} = 0$) $\cdot$ $\mathcal{F}_B$ (FLU) \& Leg Frames $\mathcal{F}_{0,i}$}
 \end{center}
 
-\vspace{0.4cm}
+\vspace{0.25cm}
 
 % ====================================================================
-% DIAGRAM 1: BODY FRAME (CM) + 4 LEGS TOPOLOGY (TOP VIEW)
+% DIAGRAM 1: BODY FRAME (CM) + 4 LEGS AT ZERO/REST POSE (TOP VIEW)
+% x_B points UP, y_B points LEFT, z_B points OUT OF PAGE
 % ====================================================================
 \begin{center}
 \begin{tikzpicture}[
-    scale=1.05,
+    scale=0.96,
     >=Latex,
-    axis/.style={->, thick, black!80},
-    link/.style={line width=2.8pt, primary, line cap=round},
-    joint/.style={circle, draw=primary, fill=white, line width=1.2pt, minimum size=6.5pt, inner sep=0pt},
-    offset/.style={->, thick, accent, dashed},
-    refline/.style={dashed, black!45, thin}
+    axis/.style={->, thick, frameCol},
+    localaxis/.style={->, semithick, primary!80},
+    link/.style={line width=3.0pt, primary, line cap=round},
+    joint/.style={circle, draw=primary, fill=white, line width=1.3pt, minimum size=7pt, inner sep=0pt},
+    offset/.style={->, thick, posCol, dashed},
+    posang/.style={->, thick, posCol},
+    negang/.style={->, thick, negCol}
 ]
 
-    \node[font=\bfseries\small, color=primary] at (0, 4.4) {1. BODY FRAME $\mathcal{F}_B$ (CM ORIGIN) AND 4-LEG TOPOLOGY (TOP VIEW)};
+    \node[font=\bfseries\small, color=primary] at (0, 4.35)
+        {1. BODY FRAME $\mathcal{F}_B$ (CM) AND 4-LEG TOPOLOGY AT ZERO POSE ($q_{i,1} = q_{i,2} = q_{i,3} = 0$, TOP VIEW)};
 
-    % Chassis rectangle (slightly offset from CM to illustrate general o_i)
-    \draw[fill=bgbox, draw=black!60, thick, rounded corners=4pt] (-1.35, -1.15) rectangle (1.65, 1.35);
+    % Chassis rectangle (x_B = UP, y_B = LEFT)
+    \draw[fill=bgbox, draw=black!55, thick, rounded corners=5pt] (-1.65, -2.10) rectangle (1.65, 2.10);
+    \node[font=\tiny\bfseries, color=muted, fill=bgbox, inner sep=1.5pt] at (-0.85, 1.84) {FRONT};
+    \node[font=\tiny\bfseries, color=muted, fill=bgbox, inner sep=1.5pt] at (0, -1.84) {REAR ($-x_B$)};
 
-    % CM Origin (F_B)
+    % CM Origin (F_B): +x_B UP, +y_B LEFT, +z_B OUT OF PAGE
     \coordinate (CM) at (0, 0);
-    \draw[axis, line width=1.1pt] (CM) -- (2.5, 0) node[right, font=\scriptsize\bfseries] {$x_B$ (Front)};
-    \draw[axis, line width=1.1pt] (CM) -- (0, 2.3) node[above, font=\scriptsize\bfseries] {$y_B$ (Left)};
-    \fill[black] (CM) circle (2.5pt);
-    \draw[black, thick] (CM) circle (5pt);
-    \node[font=\scriptsize\bfseries, left=6pt, fill=bgbox, inner sep=1pt] at (CM) {$\text{CM}$ ($\odot z_B$)};
+    \draw[axis, line width=1.2pt] (CM) -- (0, 3.25) node[above, font=\scriptsize\bfseries] {$x_B$ (Front)};
+    \draw[axis, line width=1.2pt] (CM) -- (-2.65, 0) node[left, font=\scriptsize\bfseries] {$y_B$ (Left)};
+    \outofpage{0}{0}
+    \node[font=\scriptsize\bfseries, below right=3pt and 5pt, fill=bgbox, inner sep=1pt] at (CM) {$\text{CM}$ ($\odot z_B$)};
 
-    % Shoulder positions (J_{i,1})
-    \coordinate (S1) at (1.35,  1.05);  % i=1 FL (+45 deg)
-    \coordinate (S2) at (1.35, -0.85);  % i=2 FR (-45 deg)
-    \coordinate (S3) at (-1.05, 1.05);  % i=3 RL (+135 deg)
-    \coordinate (S4) at (-1.05,-0.85);  % i=4 RR (-135 deg)
+    % Shoulder positions J_{i,1}:
+    % Leg 1 (FL): +x, +y -> top-left    (psi = +90 deg)
+    % Leg 2 (RL): -x, +y -> bottom-left (psi = +90 deg)
+    % Leg 3 (FR): +x, -y -> top-right   (psi = -90 deg)
+    % Leg 4 (RR): -x, -y -> bottom-right(psi = -90 deg)
+    \coordinate (S1) at (-1.65,  1.25);
+    \coordinate (S2) at (-1.65, -1.25);
+    \coordinate (S3) at ( 1.65,  1.25);
+    \coordinate (S4) at ( 1.65, -1.25);
 
-    % Draw each leg in top view
-    \foreach \S/\psiAng/\qOne/\idx/\lbl in {
-        S1/45/12/1/FL,
-        S2/-45/-12/2/FR,
-        S3/135/-12/3/RL,
-        S4/-135/12/4/RR
-    }{
-        % Offset vector o_i from CM to J_{i,1}
+    % ---- LEFT LEGS (Leg 1 FL & Leg 2 RL, stretched straight LEFT, psi = +90 deg) ----
+    \foreach \S/\idx/\lbl/\offPos in {S1/1/FL/above right, S2/2/RL/below right}{
         \draw[offset] (CM) -- (\S);
+        \node[font=\scriptsize, color=posCol, \offPos=1pt] at ($ (CM)!0.52!(\S) $) {$o_{\idx}$};
 
-        % Local x_{0,i} reference line at psi_i
-        \draw[refline] (\S) -- ++(\psiAng:1.45);
+        % Stretched leg straight LEFT (L1 + L2 + L3)
+        \coordinate (J2_\idx) at ($ (\S) + (-1.35, 0) $);
+        \coordinate (J3_\idx) at ($ (J2_\idx) + (-1.40, 0) $);
+        \coordinate (P_\idx)  at ($ (J3_\idx) + (-1.50, 0) $);
 
-        % Leg projection along psi_i + q_{i,1}
-        \pgfmathsetmacro{\totAng}{\psiAng + \qOne}
-        \pgfmathsetmacro{\perpAng}{\totAng + 90}
-        \coordinate (J2_\idx) at ($ (\S) + (\totAng:0.95) $);
-        \coordinate (J3_\idx) at ($ (J2_\idx) + (\totAng:1.05) $);
-        \coordinate (P_\idx)  at ($ (J3_\idx) + (\totAng:0.45) $);
+        % Local leg frame F_{0,i}: +x_{0,i} LEFT, +y_{0,i} DOWN (-x_B)
+        \draw[localaxis] (\S) -- ++(0, -0.78) node[below=1pt, font=\tiny, color=primary] {$y_{0,\idx}$};
 
         % Links
         \draw[link] (\S) -- (J2_\idx) -- (J3_\idx) -- (P_\idx);
+        \node[font=\tiny, color=primary, above=3pt] at ($ (\S)!0.76!(J2_\idx) $) {$L_1$};
+        \node[font=\tiny, color=primary, above=3pt] at ($ (J2_\idx)!0.5!(J3_\idx) $) {$L_2$};
+        \node[font=\tiny, color=primary, above=3pt] at ($ (J3_\idx)!0.5!(P_\idx) $) {$L_3$};
+        \node[font=\tiny, color=primary, below=3pt] at ($ (J3_\idx)!0.5!(P_\idx) $) {$+x_{0,\idx}$};
 
-        % Parallel horizontal pitch axes for J_{i,2} and J_{i,3}
-        \draw[accent, thick] ($ (J2_\idx) + (\perpAng:-0.32) $) -- ($ (J2_\idx) + (\perpAng:0.32) $);
-        \draw[accent, thick] ($ (J3_\idx) + (\perpAng:-0.32) $) -- ($ (J3_\idx) + (\perpAng:0.32) $);
+        % Pitch axes (+y_{0,i} points DOWN on page for Left legs)
+        \draw[->, posCol, thick] ($ (J2_\idx) + (0, 0.30) $) -- ($ (J2_\idx) + (0, -0.34) $);
+        \draw[->, posCol, thick] ($ (J3_\idx) + (0, 0.30) $) -- ($ (J3_\idx) + (0, -0.34) $);
 
-        % Joints and foot tip
+        % Joints & foot
         \node[joint] at (\S) {};
         \node[joint] at (J2_\idx) {};
         \node[joint] at (J3_\idx) {};
-        \fill[accent] (P_\idx) circle (2.8pt);
+        \fill[posCol] (P_\idx) circle (3pt);
 
-        % Foot label
-        \node[font=\scriptsize, color=accent] at ($ (P_\idx) + (\totAng:0.58) $) {$p_{\idx}$ (\lbl)};
+        % +q_{i,1} (CCW) and -q_{i,1} (CW) around z_{0,i}
+        \draw[posang] ($ (\S) + (188:0.46) $) arc (188:248:0.46);
+        \node[font=\tiny\bfseries, color=posCol] at ($ (\S) + (225:0.74) $) {$+q_{\idx,1}$};
+        \draw[negang] ($ (\S) + (172:0.46) $) arc (172:112:0.46);
+        \node[font=\tiny\bfseries, color=negCol] at ($ (\S) + (135:0.74) $) {$-q_{\idx,1}$};
+
+        % Leg label
+        \node[font=\scriptsize\bfseries, color=primary, left=4pt, align=right] at (P_\idx)
+            {Leg \idx\ (\lbl)\\{\tiny $\psi_{\idx}=+90^\circ$}};
     }
 
-    % Labels for offset vectors o_i
-    \node[font=\scriptsize, color=accent, above left=0pt]  at ($ (CM)!0.55!(S1) $) {$o_1$};
-    \node[font=\scriptsize, color=accent, below left=0pt]  at ($ (CM)!0.55!(S2) $) {$o_2$};
-    \node[font=\scriptsize, color=accent, above right=0pt] at ($ (CM)!0.55!(S3) $) {$o_3$};
-    \node[font=\scriptsize, color=accent, below right=0pt] at ($ (CM)!0.55!(S4) $) {$o_4$};
+    % ---- RIGHT LEGS (Leg 3 FR & Leg 4 RR, stretched straight RIGHT, psi = -90 deg) ----
+    \foreach \S/\idx/\lbl/\offPos in {S3/3/FR/above left, S4/4/RR/below left}{
+        \draw[offset] (CM) -- (\S);
+        \node[font=\scriptsize, color=posCol, \offPos=1pt] at ($ (CM)!0.52!(\S) $) {$o_{\idx}$};
 
-    % Mounting angle psi_1 illustration
-    \draw[refline] (S1) -- ++(0:1.1);
-    \draw[->, primary, thin] ($ (S1) + (0:0.65) $) arc (0:45:0.65);
-    \node[font=\tiny, color=primary] at ($ (S1) + (22:0.88) $) {$\psi_1$};
+        % Stretched leg straight RIGHT (L1 + L2 + L3)
+        \coordinate (J2_\idx) at ($ (\S) + (1.35, 0) $);
+        \coordinate (J3_\idx) at ($ (J2_\idx) + (1.40, 0) $);
+        \coordinate (P_\idx)  at ($ (J3_\idx) + (1.50, 0) $);
 
-    % Legend (placed cleanly below p_2 and p_4 labels)
-    \node[font=\scriptsize, color=muted, align=center, draw=black!20, fill=bgbox, inner sep=4pt] at (0, -4.35) {
-        $p_i(q_i) = o_i + R_z(\psi_i)\,p_i^{(0)}(q_i)$ \quad|\quad Red bars: horizontal pitch axes of $J_{i,2}, J_{i,3}$
+        % Local leg frame F_{0,i}: +x_{0,i} RIGHT, +y_{0,i} UP (+x_B)
+        \draw[localaxis] (\S) -- ++(0, 0.78) node[above=1pt, font=\tiny, color=primary] {$y_{0,\idx}$};
+
+        % Links
+        \draw[link] (\S) -- (J2_\idx) -- (J3_\idx) -- (P_\idx);
+        \node[font=\tiny, color=primary, above=3pt] at ($ (\S)!0.76!(J2_\idx) $) {$L_1$};
+        \node[font=\tiny, color=primary, above=3pt] at ($ (J2_\idx)!0.5!(J3_\idx) $) {$L_2$};
+        \node[font=\tiny, color=primary, above=3pt] at ($ (J3_\idx)!0.5!(P_\idx) $) {$L_3$};
+        \node[font=\tiny, color=primary, below=3pt] at ($ (J3_\idx)!0.5!(P_\idx) $) {$+x_{0,\idx}$};
+
+        % Pitch axes (+y_{0,i} points UP on page for Right legs)
+        \draw[->, posCol, thick] ($ (J2_\idx) + (0, -0.30) $) -- ($ (J2_\idx) + (0, 0.34) $);
+        \draw[->, posCol, thick] ($ (J3_\idx) + (0, -0.30) $) -- ($ (J3_\idx) + (0, 0.34) $);
+
+        % Joints & foot
+        \node[joint] at (\S) {};
+        \node[joint] at (J2_\idx) {};
+        \node[joint] at (J3_\idx) {};
+        \fill[posCol] (P_\idx) circle (3pt);
+
+        % +q_{i,1} (CCW) and -q_{i,1} (CW) around z_{0,i}
+        \draw[posang] ($ (\S) + (8:0.46) $) arc (8:68:0.46);
+        \node[font=\tiny\bfseries, color=posCol] at ($ (\S) + (42:0.74) $) {$+q_{\idx,1}$};
+        \draw[negang] ($ (\S) + (-8:0.46) $) arc (-8:-68:0.46);
+        \node[font=\tiny\bfseries, color=negCol] at ($ (\S) + (-42:0.74) $) {$-q_{\idx,1}$};
+
+        % Leg label
+        \node[font=\scriptsize\bfseries, color=primary, right=4pt, align=left] at (P_\idx)
+            {Leg \idx\ (\lbl)\\{\tiny $\psi_{\idx}=-90^\circ$}};
+    }
+
+    % Summary Box
+    \node[font=\scriptsize, color=frameCol, align=center, draw=black!25, fill=bgbox, rounded corners=3pt, inner sep=5pt]
+        at (0, -3.1) {
+        $p_i^{(B)}(q_i) = o_i + R_z(\psi_i)\,p_i^{(0)}(q_i)$ \quad|\quad
+        \textbf{Left (Leg 1 FL, Leg 2 RL):} $\psi = +90^\circ$ \quad|\quad
+        \textbf{Right (Leg 3 FR, Leg 4 RR):} $\psi = -90^\circ$\\[2pt]
+        \textcolor{posCol}{\textbf{Red arrows at $J_{i,2}, J_{i,3}$:}} $+y_{0,i}$ pitch axes \quad|\quad
+        \textcolor{posCol}{\textbf{$+q_{i,1}$}}: CCW around $+z_B$ \quad|\quad
+        \textcolor{negCol}{\textbf{$-q_{i,1}$}}: CW around $+z_B$
     };
 \end{tikzpicture}
 \end{center}
 
-\vspace{0.8cm}
+\vspace{0.6cm}
 
 % ====================================================================
-% DIAGRAM 2: SINGLE i-TH LEG (SIDE VIEW & TOP VIEW)
+% DIAGRAM 2: SINGLE i-TH LEG AT NEUTRAL STRETCHED POSE (SIDE & TOP VIEWS)
 % ====================================================================
 \begin{center}
 \begin{tikzpicture}[
-    scale=0.95,
+    scale=0.92,
     >=Latex,
-    axis/.style={->, thick, black!75},
-    link/.style={line width=3.0pt, primary, line cap=round},
-    joint/.style={circle, draw=primary, fill=white, line width=1.4pt, minimum size=7.5pt, inner sep=0pt},
-    refline/.style={dashed, black!55, line width=0.85pt},
-    ang/.style={->, accent, thick},
-    dim/.style={<->, muted, thin}
+    axis/.style={->, thick, frameCol},
+    link/.style={line width=3.2pt, primary, line cap=round},
+    joint/.style={circle, draw=primary, fill=white, line width=1.4pt, minimum size=8pt, inner sep=0pt},
+    refline/.style={dashed, black!45, thin},
+    posang/.style={->, posCol, line width=1.2pt},
+    negang/.style={->, negCol, line width=1.2pt}
 ]
 
-% ==================== SIDE VIEW ====================
+% ==================== 2a. SIDE VIEW (XZ PLANE, +y INTO PAGE) ====================
 \begin{scope}[shift={(0,0)}]
-    \node[font=\bfseries\small, color=primary] at (2.8, 4.1) {2a. SIDE VIEW ($i$-TH LEG PLANE $r_i\text{--}z$)};
+    \node[font=\bfseries\small, color=primary] at (3.6, 3.65)
+        {2a. SIDE VIEW ($x_{0,i}\text{--}z_{0,i}$ PLANE, $+y_{0,i}$ INTO PAGE $\otimes$)};
+    \node[font=\scriptsize, color=muted] at (3.6, 3.20)
+        {Neutral Stretched Pose ($q_{i,2} = q_{i,3} = 0$) $\cdot$ Right-Hand Rule Around $+y_{0,i}$ ($\otimes$)};
 
-    \def\Lone{1.8}
-    \def\Ltwo{2.8}
-    \def\Lthree{3.2}
-    \def\thTwo{35}
-    \def\thThree{-115}
-    \pgfmathsetmacro{\thTot}{\thTwo + \thThree}
+    \def\Lone{1.85}
+    \def\Ltwo{2.75}
+    \def\Lthree{3.05}
 
     \coordinate (J1) at (0, 0);
     \coordinate (J2) at (\Lone, 0);
-    \coordinate (J3) at ($ (J2) + (\thTwo:\Ltwo) $);
-    \coordinate (P)  at ($ (J3) + (\thTot:\Lthree) $);
+    \coordinate (J3) at (\Lone + \Ltwo, 0);
+    \coordinate (P)  at (\Lone + \Ltwo + \Lthree, 0);
 
-    % Body attachment
-    \draw[fill=bgbox, draw=black!50, thick] (-1.05, -0.55) rectangle (0.15, 0.55);
-    \node[font=\scriptsize, align=center] at (-0.48, 0) {Body\\($o_i$)};
+    % Body block
+    \draw[fill=bgbox, draw=black!50, thick, rounded corners=2pt] (-1.25, -0.65) rectangle (0.15, 0.65);
+    \node[font=\scriptsize, align=center] at (-0.58, 0) {Body\\($o_i$)};
+    \node[font=\tiny\bfseries, color=muted] at (-0.58, -1.05) {BELLY ($-z$)};
+    \node[font=\tiny\bfseries, color=muted] at (-0.58,  1.05) {UP ($+z$)};
 
-    % Z_{0,i} axis
-    \draw[axis, accent] (0, -1.6) -- (0, 2.6) node[above, font=\scriptsize, color=accent] {$z_{0,i}$ ($J_{i,1}$)};
-    \draw[->, accent, thick] (-0.30, 2.05) arc (160:380:0.30 and 0.10);
-    \node[font=\scriptsize, color=accent, right] at (0.32, 2.05) {$q_{i,1}$};
+    % Frame axes at J1: +z_{0,i} UP, +x_{0,i} RIGHT, +y_{0,i} INTO PAGE
+    \draw[axis] (0, -2.0) -- (0, 2.55) node[above, font=\scriptsize\bfseries] {$+z_{0,i}$ (Up)};
+    \draw[axis, dashed] (P) -- ++(0.95, 0) node[right, font=\scriptsize\bfseries] {$+x_{0,i}$};
 
-    % 90 deg mark
-    \draw[black!60, thin] (0, 0.35) -- (0.35, 0.35) -- (0.35, 0);
-    \node[font=\tiny, color=muted] at (0.55, 0.52) {$90^\circ$};
+    % +y_{0,i} into page indicator near origin
+    \intopage{0.58}{1.85}
+    \node[font=\scriptsize\bfseries, color=frameCol, right=4pt] at (0.70, 1.85) {$+y_{0,i}$ (into page)};
 
-    % Reference lines
-    \draw[refline] (J2) -- ++(1.75, 0);
-    \node[font=\scriptsize, below=2pt] at (3.25, -0.02) {Ref. $q_{i,2} = 0$};
-    \draw[refline] (J3) -- ++(\thTwo:1.5) node[above right, font=\scriptsize] {Ref. $q_{i,3} = 0$};
+    % 90 deg mark between z_{0,i} and L_1
+    \draw[black!60, thin] (0, 0.34) -- (0.34, 0.34) -- (0.34, 0);
 
-    % Links
-    \draw[link] (J1) -- (J2) node[midway, above=3pt, font=\scriptsize, color=primary] {$L_1$};
-    \draw[link] (J2) -- (J3) node[midway, above left=1pt, font=\scriptsize, color=primary] {$L_2$};
-    \draw[link] (J3) -- (P)  node[midway, right=4pt, font=\scriptsize, color=primary] {$L_3$};
+    % Stretched collinear links (q_{i,2} = q_{i,3} = 0)
+    \draw[link] (J1) -- (J2) node[midway, above=4pt, font=\scriptsize\bfseries, color=primary] {$L_1$};
+    \draw[link] (J2) -- (J3) node[midway, above=4pt, font=\scriptsize\bfseries, color=primary] {$L_2$};
+    \draw[link] (J3) -- (P)  node[midway, above=4pt, font=\scriptsize\bfseries, color=primary] {$L_3$};
 
-    % Joints
+    % Positive (CW = toward belly / DOWN) and Negative (CCW = toward UP) arcs at J2
+    \draw[posang] ($ (J2) + (0:1.05) $) arc (0:-55:1.05);
+    \node[font=\scriptsize\bfseries, color=posCol, below right=0pt and 2pt, align=left]
+        at ($ (J2) + (-34:1.10) $) {$+q_{i,2}$ (CW)\\{\tiny close / belly}};
+
+    \draw[negang] ($ (J2) + (0:1.05) $) arc (0:55:1.05);
+    \node[font=\scriptsize\bfseries, color=negCol, above right=0pt and 2pt, align=left]
+        at ($ (J2) + (34:1.10) $) {$-q_{i,2}$ (CCW)\\{\tiny open / up}};
+
+    % Positive (CW = toward belly / DOWN) and Negative (CCW = toward UP) arcs at J3
+    \draw[posang] ($ (J3) + (0:1.05) $) arc (0:-55:1.05);
+    \node[font=\scriptsize\bfseries, color=posCol, below right=0pt and 2pt, align=left]
+        at ($ (J3) + (-34:1.10) $) {$+q_{i,3}$ (CW)\\{\tiny close / belly}};
+
+    \draw[negang] ($ (J3) + (0:1.05) $) arc (0:55:1.05);
+    \node[font=\scriptsize\bfseries, color=negCol, above right=0pt and 2pt, align=left]
+        at ($ (J3) + (34:1.10) $) {$-q_{i,3}$ (CCW)\\{\tiny open / up}};
+
+    % Joints & pitch axis into-page symbols
     \node[joint] at (J1) {};
-    \node[joint] at (J2) {};
-    \node[joint] at (J3) {};
-    \fill[accent] (P) circle (3pt) node[right=3pt, font=\scriptsize, color=accent] {$p_i^{(0)}$};
+    \intopage{\Lone}{0}
+    \intopage{\Lone + \Ltwo}{0}
+    \fill[posCol] (P) circle (3.2pt) node[below=6pt, font=\scriptsize\bfseries, color=posCol] {$p_i^{(0)}$};
 
-    \node[font=\scriptsize, below right=6pt and 2pt] at (J1) {$J_{i,1}$};
-    \node[font=\scriptsize, below=5pt] at (J2) {$J_{i,2}$ ($\odot$)};
-    \node[font=\scriptsize, above=5pt] at (J3) {$J_{i,3}$ ($\odot$)};
+    \node[font=\scriptsize\bfseries, below right=7pt and 2pt] at (J1) {$J_{i,1}$};
+    \node[font=\scriptsize\bfseries, below=7pt] at (J2) {$J_{i,2}$ ($\otimes y$)};
+    \node[font=\scriptsize\bfseries, below=7pt] at (J3) {$J_{i,3}$ ($\otimes y$)};
 
-    % Angles
-    \draw[ang] ($ (J2) + (0:1.15) $) arc (0:\thTwo:1.15);
-    \node[font=\scriptsize, color=accent, right] at ($ (J2) + (17:1.22) $) {$q_{i,2} > 0$};
-
-    \draw[ang] ($ (J3) + (\thTwo:0.95) $) arc (\thTwo:\thTot:0.95);
-    \node[font=\scriptsize, color=accent, right] at ($ (J3) + (-22:1.02) $) {$q_{i,3} < 0$};
-
-    % Dimensions
-    \draw[refline] (P) -- (P |- 0, -1.55);
-    \draw[refline] (J2) -- (J2 |- 0, -1.15);
-    \draw[dim] (0, -1.55) -- (P |- 0, -1.55) node[midway, fill=white, font=\scriptsize] {$r_i$};
-    \draw[dim] (\Lone, -1.05) -- (P |- 0, -1.05) node[midway, fill=white, font=\scriptsize] {$d_i = r_i - L_1$};
-    \draw[dim] ($ (P) + (1.2, 0) $) -- ($ (P |- J2) + (1.2, 0) $) node[midway, fill=white, font=\scriptsize] {$z_i^{(0)}$};
+    % Kinematics formula caption
+    \node[font=\scriptsize, color=frameCol, draw=black!20, fill=bgbox, rounded corners=3pt, inner sep=4pt]
+        at (3.8, -2.35) {
+        $r_i = L_1 + L_2\cos q_{i,2} + L_3\cos(q_{i,2}+q_{i,3}), \qquad z_i^{(0)} = -L_2\sin q_{i,2} - L_3\sin(q_{i,2}+q_{i,3})$
+    };
 \end{scope}
 
-% ==================== TOP VIEW ====================
-\begin{scope}[shift={(8.8, 0.2)}]
-    \node[font=\bfseries\small, color=primary] at (1.85, 3.9) {2b. TOP VIEW (LOCAL FRAME $\mathcal{F}_{0,i}$)};
-
-    \def\thOne{35}
-    \def\rLone{1.8}
-    \def\rLtwo{1.85}
-    \def\rLthree{0.45}
+% ==================== 2b. TOP VIEW (LOCAL FRAME F_{0,i}, +z OUT OF PAGE) ====================
+\begin{scope}[shift={(11.0, 0)}]
+    \node[font=\bfseries\small, color=primary] at (2.15, 3.65)
+        {2b. TOP VIEW (LOCAL FRAME $\mathcal{F}_{0,i}$)};
+    \node[font=\scriptsize, color=muted] at (2.15, 3.20)
+        {Neutral Pose ($q_{i,1} = 0$) $\cdot$ $+z_{0,i}$ Out of Page ($\odot$)};
 
     \coordinate (O)   at (0, 0);
-    \coordinate (J2t) at (\thOne:\rLone);
-    \coordinate (J3t) at ($ (J2t) + (\thOne:\rLtwo) $);
-    \coordinate (Pt)  at ($ (J3t) + (\thOne:\rLthree) $);
+    \coordinate (J2t) at (1.75, 0);
+    \coordinate (J3t) at (3.25, 0);
+    \coordinate (Pt)  at (4.65, 0);
 
-    \draw[fill=bgbox, draw=black!50, thick] (-0.95, -0.85) rectangle (0.15, 0.85);
-    \draw[axis] (-0.3, 0) -- (4.2, 0) node[right, font=\scriptsize] {$x_{0,i}$};
-    \draw[axis] (0, -0.3) -- (0, 3.15) node[above, font=\scriptsize] {$y_{0,i}$};
+    \draw[fill=bgbox, draw=black!50, thick, rounded corners=2pt] (-0.90, -0.75) rectangle (0.15, 0.75);
 
+    % Local axes: +x_{0,i} RIGHT, +y_{0,i} UP, +z_{0,i} OUT OF PAGE
+    \draw[axis] (-0.2, 0) -- (5.35, 0) node[right, font=\scriptsize\bfseries] {$+x_{0,i}$};
+    \draw[axis] (0, -1.75) -- (0, 2.35) node[above, font=\scriptsize\bfseries] {$+y_{0,i}$};
+
+    % Stretched leg along +x_{0,i}
     \draw[link] (O) -- (J2t) -- (J3t) -- (Pt);
 
-    \pgfmathsetmacro{\perpAng}{\thOne + 90}
-    \draw[accent, thick] ($ (J2t) + (\perpAng:-0.55) $) -- ($ (J2t) + (\perpAng:0.55) $);
-    \draw[accent, thick] ($ (J3t) + (\perpAng:-0.55) $) -- ($ (J3t) + (\perpAng:0.55) $);
+    % Pitch axes (+y_{0,i} pointing UP)
+    \draw[->, posCol, thick] ($ (J2t) + (0, -0.42) $) -- ($ (J2t) + (0, 0.50) $)
+        node[above=2pt, font=\tiny, color=posCol] {$+y$ ($J_{i,2}$)};
+    \draw[->, posCol, thick] ($ (J3t) + (0, -0.42) $) -- ($ (J3t) + (0, 0.50) $)
+        node[above=2pt, font=\tiny, color=posCol] {$+y$ ($J_{i,3}$)};
 
-    \node[joint] at (O) {};
-    \fill[accent] (O) circle (1.8pt);
+    % +q_{i,1} (CCW) and -q_{i,1} (CW)
+    \draw[posang] (0.78, 0) arc (0:70:0.78);
+    \node[font=\scriptsize\bfseries, color=posCol, above=2pt] at (55:1.12) {$+q_{i,1}$ (CCW)};
+
+    \draw[negang] (0.78, 0) arc (0:-70:0.78);
+    \node[font=\scriptsize\bfseries, color=negCol, below=2pt] at (-50:1.05) {$-q_{i,1}$ (CW)};
+
+    % Joints & foot
+    \outofpage{0}{0}
     \node[joint] at (J2t) {};
     \node[joint] at (J3t) {};
-    \fill[accent] (Pt) circle (3pt) node[above right=2pt, font=\scriptsize, color=accent] {$(x_i^{(0)}, y_i^{(0)})$};
+    \fill[posCol] (Pt) circle (3.2pt) node[below=6pt, font=\scriptsize\bfseries, color=posCol] {$p_i^{(0)}$};
+    \node[font=\scriptsize\bfseries, below left=6pt and 2pt] at (O) {$J_{i,1}$ ($\odot z_{0,i}$)};
 
-    \node[font=\scriptsize, below left=10pt and 2pt] at (O) {$J_{i,1}$ ($\odot z_{0,i}$)};
-    \node[font=\scriptsize, color=accent, above left=2pt] at ($ (J2t) + (\perpAng:0.52) $) {$J_{i,2}$ axis};
-    \node[font=\scriptsize, color=accent, above left=2pt] at ($ (J3t) + (\perpAng:0.52) $) {$J_{i,3}$ axis};
-
-    \draw[ang] (1.1, 0) arc (0:\thOne:1.1);
-    \node[font=\scriptsize, color=accent] at (1.38, 0.42) {$q_{i,1}$};
-
-    \draw[refline] (Pt) -- (Pt |- O);
-    \draw[refline] (Pt) -- (Pt -| O);
-    \draw[dim] (0, -0.35) -- (Pt |- 0, -0.35) node[midway, fill=white, font=\scriptsize] {$x_i^{(0)}$};
-    \draw[dim] (-0.35, 0) -- (-0.35, 0 |- Pt) node[midway, fill=white, font=\scriptsize] {$y_i^{(0)}$};
+    \node[font=\scriptsize, color=frameCol, draw=black!20, fill=bgbox, rounded corners=3pt, inner sep=4pt]
+        at (2.25, -2.35) {
+        $x_i^{(0)} = r_i\cos q_{i,1}, \qquad y_i^{(0)} = r_i\sin q_{i,1}$
+    };
 \end{scope}
+
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.45cm}
+
+% ====================================================================
+% DIAGRAM 3: SIDE VIEW — TYPICAL ELBOW-UP STANCE (q_{i,2} < 0, q_{i,3} > 0)
+% ====================================================================
+\begin{center}
+\begin{tikzpicture}[
+    scale=0.92,
+    >=Latex,
+    axis/.style={->, thick, frameCol},
+    link/.style={line width=3.2pt, primary, line cap=round},
+    joint/.style={circle, draw=primary, fill=white, line width=1.4pt, minimum size=8pt, inner sep=0pt},
+    refline/.style={dashed, black!50, thin},
+    posang/.style={->, posCol, line width=1.2pt},
+    negang/.style={->, negCol, line width=1.2pt},
+    dim/.style={<->, muted, thin}
+]
+
+    \node[font=\bfseries\small, color=primary] at (3.2, 3.45)
+        {3. SIDE VIEW -- TYPICAL STANDING (ELBOW-UP) STANCE ($q_{i,2} < 0,\; q_{i,3} > 0$)};
+    \node[font=\scriptsize, color=muted] at (3.2, 3.00)
+        {Femur lifted upward ($q_{i,2} = -35^\circ$, CCW) $\cdot$ Tibia bent toward belly ($q_{i,3} = +115^\circ$, CW) $\cdot$ Foot below body ($z_i^{(0)} < 0$)};
+
+    \def\Lone{1.85}
+    \def\Ltwo{2.75}
+    \def\Lthree{3.05}
+    % TikZ polar angles = -q (since +q is CW around +y into page)
+    \def\tikzTwo{35}
+    \def\tikzThree{-80}
+
+    \coordinate (J1) at (0, 0);
+    \coordinate (J2) at (\Lone, 0);
+    \coordinate (J3) at ($ (J2) + (\tikzTwo:\Ltwo) $);
+    \coordinate (P)  at ($ (J3) + (\tikzThree:\Lthree) $);
+
+    % Body block
+    \draw[fill=bgbox, draw=black!50, thick, rounded corners=2pt] (-1.25, -0.60) rectangle (0.15, 0.60);
+    \node[font=\scriptsize, align=center] at (-0.58, 0) {Body\\($o_i$)};
+
+    % Axes & reference lines
+    \draw[axis] (0, -2.05) -- (0, 2.20) node[above, font=\scriptsize\bfseries] {$+z_{0,i}$};
+    \draw[refline] (J2) -- ++(1.75, 0);
+    \node[font=\tiny, color=muted, below=1pt] at (3.25, -0.02) {Ref. $q_{i,2}=0$};
+    \draw[refline] (J3) -- ++(\tikzTwo:1.20) node[right=2pt, font=\tiny, color=muted] {Ref. $q_{i,3}=0$};
+
+    % +y into page symbol
+    \intopage{0.58}{1.55}
+    \node[font=\scriptsize\bfseries, color=frameCol, right=4pt] at (0.70, 1.55) {$+y_{0,i}$ ($\otimes$)};
+
+    % Ground plane under foot P
+    \draw[thick, black!55] (-1.2, -1.43) -- (6.2, -1.43);
+    \node[font=\tiny\bfseries, color=muted, right=2pt] at (6.2, -1.43) {Ground};
+
+    % Links
+    \draw[link] (J1) -- (J2) node[midway, above=3pt, font=\scriptsize\bfseries, color=primary] {$L_1$};
+    \draw[link] (J2) -- (J3) node[midway, above left=1pt, font=\scriptsize\bfseries, color=primary] {$L_2$};
+    \draw[link] (J3) -- (P)  node[midway, left=4pt, font=\scriptsize\bfseries, color=primary] {$L_3$};
+
+    % Negative q_{i,2} arc (CCW, 0 -> +35 deg)
+    \draw[negang] ($ (J2) + (0:0.95) $) arc (0:\tikzTwo:0.95);
+    \node[font=\scriptsize\bfseries, color=negCol, right=2pt] at ($ (J2) + (18:1.00) $) {$q_{i,2} < 0$};
+
+    % Positive q_{i,3} arc (CW, +35 -> -80 deg)
+    \draw[posang] ($ (J3) + (\tikzTwo:0.95) $) arc (\tikzTwo:\tikzThree:0.95);
+    \node[font=\scriptsize\bfseries, color=posCol, right=3pt] at ($ (J3) + (-20:1.00) $) {$q_{i,3} > 0$ (CW)};
+
+    % Joints & Foot
+    \node[joint] at (J1) {};
+    \intopage{\Lone}{0}
+    \intopage{4.10}{1.58}
+    \fill[posCol] (P) circle (3.2pt) node[below right=2pt and 3pt, font=\scriptsize\bfseries, color=posCol] {$p_i^{(0)}$};
+
+    \node[font=\scriptsize\bfseries, below right=6pt and 1pt] at (J1) {$J_{i,1}$};
+    \node[font=\scriptsize\bfseries, below=6pt] at (J2) {$J_{i,2}$};
+    \node[font=\scriptsize\bfseries, above left=5pt and 2pt] at (J3) {$J_{i,3}$};
+
+    % Dimensions r_i, d_i, z_i^{(0)}
+    \draw[refline] (J2) -- (J2 |- 0, -1.90);
+    \draw[refline] (P)  -- (P  |- 0, -2.35);
+    \draw[dim] (\Lone, -1.85) -- (P |- 0, -1.85) node[midway, fill=white, font=\scriptsize] {$d_i = r_i - L_1$};
+    \draw[dim] (0, -2.30) -- (P |- 0, -2.30) node[midway, fill=white, font=\scriptsize] {$r_i$};
+    \draw[dim] ($ (P) + (1.35, 0) $) -- ($ (P |- J2) + (1.35, 0) $) node[midway, fill=white, font=\scriptsize] {$z_i^{(0)} < 0$};
+    \draw[refline] (P |- J2) -- ($ (P |- J2) + (1.45, 0) $);
 
 \end{tikzpicture}
 \end{center}

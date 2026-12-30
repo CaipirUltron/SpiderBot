@@ -207,8 +207,8 @@ Select **`env:uno_servo_test`** in the VS Code PlatformIO status bar, then **Bui
 | Leg | Alias | `J1` (Body) | `J2` (Coxa/Femur) | `J3` (Tibia) | Unused |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Leg 1** | `fl` | `CH00` | `CH01` | `CH02` | `CH03` |
-| **Leg 2** | `fr` | `CH04` | `CH05` | `CH06` | `CH07` |
-| **Leg 3** | `rl` | `CH08` | `CH09` | `CH10` | `CH11` |
+| **Leg 2** | `rl` | `CH04` | `CH05` | `CH06` | `CH07` |
+| **Leg 3** | `fr` | `CH08` | `CH09` | `CH10` | `CH11` |
 | **Leg 4** | `rr` | `CH12` | `CH13` | `CH14` | `CH15` |
 
 ### Boot Behavior & YAML Calibration Workflow
@@ -219,13 +219,19 @@ Select **`env:uno_servo_test`** in the VS Code PlatformIO status bar, then **Bui
 
 | Command | Example | Action |
 | :--- | :--- | :--- |
-| **`s <leg> <j> <us>`** | `s 1 2 1650` or `s fl 2 1650` | Set joint pulse width in microseconds (clamped to joint's YAML `[min_us..max_us]`) |
-| **`sel <leg> <j>`** | `sel 2 3` | Select active leg (`1–4` or `fl/fr/rl/rr`) and joint (`1–3` or `j1–j3`) |
-| **`↑` / `↓` arrows** | *(tap or hold, no Enter)* | Live fine nudge selected joint by **`+1 µs` / `-1 µs`** (updates single line in-place) |
-| **`+<us>` / `-<us>`** | `+25`, `-50` | Coarse nudge selected joint by `±us` |
-| **`n [leg [j]]`** | `n`, `n 1`, `n 1 2` | Move all 12, one leg, or one joint to calibrated standing `neutral_us` |
+| **`a <leg> <j> <deg>`** | `a 1 2 -35` or `a fl 3 115` | Set joint angle in **degrees** using the 3-point YAML calibration (clamped to `[min_us..max_us]`) |
+| **`ik <leg> <x> <y> <z>`** | `ik 1 75 0 -60` | Move foot tip to `(x, y, z)` mm in local shoulder frame $\mathcal{F}_{0,i}$ via analytic elbow-up IK |
+| **`s <leg> <j> <us>`** | `s 1 2 1650` or `s fl 2 1650` | Set raw joint pulse width in microseconds (clamped unless unclamped) |
+| **`sel <leg> <j>`** | `sel 2 3` | Select active leg (`1–4` or `fl/rl/fr/rr`) and joint (`1–3` or `j1–j3`) |
+| **`↑` / `↓` arrows** | *(tap or hold, no Enter)* | **Joint mode:** `+1 / -1 µs` fine nudge · **Gait mode:** faster/slower cycle period · **Spread mode:** open/close legs (`±2%`) |
+| **`+<val>` / `-<val>`** | `+25`, `-50` | Coarse nudge (`±us` in Joint mode; `±%` in Spread mode) |
+| **`n [leg [j]]`** | `n`, `n 1`, `n 1 2` | Move all 12, one leg, or one joint to calibrated standing `stand_deg` |
+| **`zero [leg [j]]`** | `zero`, `zero 1` | Move all 12, one leg, or one joint to stretched **`0°`** (`zero_us`) pose |
 | **`off [leg [j]]`** | `off`, `off 1`, `off 1 2` | Relax PWM (0% output / no torque) on all 12, one leg, or one joint |
-| **`gait [on\|off]`** | `gait`, `stop` | Toggle slow 4-beat crawl demo gait (`FL → RR → FR → RL`); `stop` returns to standing neutral |
+| **`gait [crawl\|trot\|off]`** | `gait`, `gait trot`, `stop` | Velocity-driven IK **Crawl** (with CM sway) or **Trot** gait; `↑`/`↓` tunes cycle period live |
+| **`fwd\|back\|left\|right\|turnl\|turnr`** | `fwd`, `turnl` | Preset IK walking directions (starts gait automatically) |
+| **`vel <vx> <vy> <wz>`** | `vel 40 0 0`, `vel 0 0 35` | Custom body velocity in `mm/s`, `mm/s`, `deg/s` |
+| **`spread [leg\|all\|off]`** | `spread`, `spread 1`, `spread fl`, `stop` | Open (`↑`) / close (`↓`) all 4 legs or a single leg (`J2` + `J3`) smoothly from `-100%` to `+100%` within each joint's YAML `[min_us..max_us]` (aliases: `fold`, `open`) |
 | **`unclamp [leg j\|all]`** | `unclamp`, `unclamp 1 2` | Bypass all `µs` limits on the selected joint (or specific joint / all) for limit discovery |
 | **`clamp [leg j\|all]`** | `clamp`, `clamp all` | Re-enable YAML `[min_us..max_us]` limits on the selected joint (or specific joint / all) |
 | **`p`** / **`?`** | `p`, `?` | Print all 4 legs / 12 joints with active `µs` & limits / reprint help menu |

@@ -117,8 +117,8 @@ To keep the power circuitry simple, efficient, and foolproof—with **no diodes 
   * **OLED 0.96" (`SSD1306`):** Default address `0x3C` (refreshed at ~10–15 Hz on Core 0 via a FreeRTOS I2C mutex for animated eyes and boot IP/battery status, without delaying the 50 Hz servo/IMU loop).
 * **PCA9685 Channel Map (4×4 Bank Layout — 1 Bank of 4 per Leg):**
   * Leg 1 (FL): Ch `0` ($J_{1,1}$), Ch `1` ($J_{1,2}$), Ch `2` ($J_{1,3}$) *(Ch `3` unused)*
-  * Leg 2 (FR): Ch `4` ($J_{2,1}$), Ch `5` ($J_{2,2}$), Ch `6` ($J_{2,3}$) *(Ch `7` unused)*
-  * Leg 3 (RL): Ch `8` ($J_{3,1}$), Ch `9` ($J_{3,2}$), Ch `10` ($J_{3,3}$) *(Ch `11` unused)*
+  * Leg 2 (RL): Ch `4` ($J_{2,1}$), Ch `5` ($J_{2,2}$), Ch `6` ($J_{2,3}$) *(Ch `7` unused)*
+  * Leg 3 (FR): Ch `8` ($J_{3,1}$), Ch `9` ($J_{3,2}$), Ch `10` ($J_{3,3}$) *(Ch `11` unused)*
   * Leg 4 (RR): Ch `12` ($J_{4,1}$), Ch `13` ($J_{4,2}$), Ch `14` ($J_{4,3}$) *(Ch `15` unused)*
 * **Hardware Safety Cutoff (`OE`):** Connect the PCA9685 active-low Output Enable (`OE`) pin to an ESP32 GPIO (with an external 10 kΩ pull-up resistor so servos remain disabled during boot/reset until firmware explicitly enables them).
 

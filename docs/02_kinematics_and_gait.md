@@ -6,7 +6,7 @@ This document presents the complete mathematical formulation for the 12-DoF Quad
 
 ## 1. Coordinate Frames, Geometric Conventions, and Kinematic Diagrams
 
-To maintain strict mathematical consistency across all four legs ($i \in \{1, 2, 3, 4\}$ corresponding to Front-Left, Front-Right, Rear-Left, and Rear-Right), the following frames and conventions are established:
+To maintain strict mathematical consistency across all four legs ($i \in \{1, 2, 3, 4\}$ corresponding to **Front-Left, Rear-Left, Front-Right, and Rear-Right**), the following frames and conventions are established:
 
 * **Body Frame ($\mathcal{F}_B$):** Origin located at the robot's **Center of Mass (CM)**. The $x_B$-axis points forward, $y_B$ points left, and $z_B$ points vertically upward ($z_B = x_B \times y_B$).
 * **Leg Mounting Offset Vectors ($o_i$):** Because the exact position of the CM depends on final battery and payload placement, the origin of the $i$-th leg's shoulder joint ($J_{i,1}$) is parameterized in $\mathcal{F}_B$ by a constant offset vector:
@@ -25,35 +25,37 @@ along with a fixed mounting yaw angle $\psi_i$ about $z_B$.
 * **Joint Angles ($q_i$):** For leg $i$, the joint configuration vector is $q_i = [q_{i,1},\; q_{i,2},\; q_{i,3}]^T \in \mathbb{R}^3$:
   * $q_{i,1}$ (Coxa Yaw): Rotation about $z_{0,i}$.
   * $q_{i,2}$ (Femur Pitch) and $q_{i,3}$ (Tibia Pitch): Rotations about parallel horizontal axes orthogonal to the vertical leg plane.
-  * **Zero Configuration ($q_{i,2} = 0,\; q_{i,3} = 0$):** All three links ($L_1, L_2, L_3$) are collinear and fully extended horizontally along the radial direction.
-  * **Right-Hand Rule:** Viewed laterally with the pitch axes pointing out of the page ($\odot$), counter-clockwise (CCW) rotation is positive ($+$) and clockwise (CW) rotation is negative ($-$). In the standard spider (*elbow-up*) stance, $q_{i,2} > 0$ and $q_{i,3} < 0$.
+  * **Zero Configuration ($q_{i,1} = q_{i,2} = q_{i,3} = 0$):** All three links ($L_1, L_2, L_3$) are collinear and fully stretched horizontally along $+x_{0,i}$ — pointing straight **Left** ($+y_B$) for Legs 1 & 2, and straight **Right** ($-y_B$) for Legs 3 & 4.
+  * **Right-Hand Rule:**
+    * **$q_{i,1}$ (about $+z_{0,i}$ Up):** Counter-clockwise (CCW) viewed from above is positive ($+$).
+    * **$q_{i,2}, q_{i,3}$ (about $+y_{0,i}$ into the screen $\otimes$ in the $x_{0,i}\text{--}z_{0,i}$ side view):** Clockwise (CW) rotation is positive ($+$), closing the leg **downward toward the robot's belly** ($-z$). Counter-clockwise (CCW) rotation is negative ($-$), opening/lifting the leg **upward** ($+z$). In the standard spider (*elbow-up*) stance, $q_{i,2} < 0$ (femur lifted up) and $q_{i,3} > 0$ (tibia bent down toward the belly).
 
 ### 1.1 Leg Mounting Parameters in Body Frame ($\mathcal{F}_B$)
 
-Assuming a symmetric X-shaped *regishsu* chassis with nominal shoulder half-spacing $a_x \approx 0.035\text{ m}$, $a_y \approx 0.035\text{ m}$, and CM offset $\Delta p_{\text{CM}} = [c_x,\; c_y,\; c_z]^T$ relative to the geometric center of the chassis:
+Each leg frame $\mathcal{F}_{0,i}$ is related to the body frame $\mathcal{F}_B$ ($+x_B$ Front, $+y_B$ Left, $+z_B$ Up) by a mounting offset $o_i$ plus a pure rotation $R_z(\psi_i)$ around $+z_B$:
 
 | Leg Index ($i$) | Leg Name | Mounting Offset $o_i = [o_{i,x},\; o_{i,y},\; o_{i,z}]^T$ | Mounting Yaw ($\psi_i$) |
 | :---: | :--- | :--- | :---: |
-| $1$ | Front-Left (FL) | $[+a_x - c_x,\; +a_y - c_y,\; -c_z]^T$ | $+\frac{\pi}{4}$ ($+45^\circ$) |
-| $2$ | Front-Right (FR) | $[+a_x - c_x,\; -a_y - c_y,\; -c_z]^T$ | $-\frac{\pi}{4}$ ($-45^\circ$) |
-| $3$ | Rear-Left (RL) | $[-a_x - c_x,\; +a_y - c_y,\; -c_z]^T$ | $+\frac{3\pi}{4}$ ($+135^\circ$) |
-| $4$ | Rear-Right (RR) | $[-a_x - c_x,\; -a_y - c_y,\; -c_z]^T$ | $-\frac{3\pi}{4}$ ($-135^\circ$) |
+| $1$ | Front-Left (FL) | $[+a_x - c_x,\; +a_y - c_y,\; -c_z]^T$ | $+\frac{\pi}{2}$ ($+90^\circ$) |
+| $2$ | Rear-Left (RL) | $[-a_x - c_x,\; +a_y - c_y,\; -c_z]^T$ | $+\frac{\pi}{2}$ ($+90^\circ$) |
+| $3$ | Front-Right (FR) | $[+a_x - c_x,\; -a_y - c_y,\; -c_z]^T$ | $-\frac{\pi}{2}$ ($-90^\circ$) |
+| $4$ | Rear-Right (RR) | $[-a_x - c_x,\; -a_y - c_y,\; -c_z]^T$ | $-\frac{\pi}{2}$ ($-90^\circ$) |
 
 ### 1.2 Denavit–Hartenberg (DH) Parameters of the $i$-th Leg
 
-Using standard DH conventions from the local shoulder frame $\mathcal{F}_{0,i}$ ($J_{i,1}$) to the foot tip ($p_i^{(0)}$):
+Using standard DH conventions from the local shoulder frame $\mathcal{F}_{0,i}$ ($J_{i,1}$) to the foot tip ($p_i^{(0)}$), with $\alpha_1 = -\frac{\pi}{2}$ so the pitch axes align with $+y_{0,i}$ (into the page in the side view):
 
 | Link $j$ | Joint | $\theta_j$ | $d_j$ | $a_j$ | $\alpha_j$ |
 | :---: | :--- | :---: | :---: | :---: | :---: |
-| $1$ | $J_{i,1}$ (Coxa — Yaw) | $q_{i,1}$ | $0$ | $L_1$ | $+\frac{\pi}{2}$ ($+90^\circ$) |
+| $1$ | $J_{i,1}$ (Coxa — Yaw) | $q_{i,1}$ | $0$ | $L_1$ | $-\frac{\pi}{2}$ ($-90^\circ$) |
 | $2$ | $J_{i,2}$ (Femur — Pitch) | $q_{i,2}$ | $0$ | $L_2$ | $0$ |
 | $3$ | $J_{i,3}$ (Tibia — Pitch) | $q_{i,3}$ | $0$ | $L_3$ | $0$ |
 
 ### 1.3 Kinematic Diagrams
 
 The vector kinematic diagrams illustrate:
-1. **Body + 4 Legs (Top View in $\mathcal{F}_B$):** CM origin, offset vectors $o_1, \dots, o_4$, mounting yaw angles $\psi_i$, and horizontal pitch axes of $J_{i,2}$ and $J_{i,3}$.
-2. **Single $i$-th Leg (Side View $r_i\text{--}z$ and Top View $x_{0,i}\text{--}y_{0,i}$):** Orthogonality $z_{0,i} \perp L_1$, radial projections $r_i$ and $d_i$, and right-hand-rule sign conventions ($q_{i,2} > 0$, $q_{i,3} < 0$).
+1. **Body + 4 Legs at Zero/Rest Pose (Top View in $\mathcal{F}_B$, $+x_B$ Up, $+y_B$ Left):** CM origin, offset vectors $o_1, \dots, o_4$, mounting yaw offsets ($\psi_{1,2} = +90^\circ$, $\psi_{3,4} = -90^\circ$), local frames $\mathcal{F}_{0,i}$, and $\pm q_{i,1}$ directions.
+2. **Single $i$-th Leg at Neutral Stretched Pose (Side View $x_{0,i}\text{--}z_{0,i}$ with $+y_{0,i} \otimes$, and Top View $x_{0,i}\text{--}y_{0,i}$):** Explicit positive (CW / toward belly) and negative (CCW / upward) directions on $q_{i,2}, q_{i,3}$ and $\pm q_{i,1}$.
 
 * **LaTeX Source:** [`diagrams/kinematic_diagrams_body_4_legs_and_single_leg.tex`](./diagrams/kinematic_diagrams_body_4_legs_and_single_leg.tex)
 * **Compiled PDF:** [`diagrams/kinematic_diagrams_body_4_legs_and_single_leg.pdf`](./diagrams/kinematic_diagrams_body_4_legs_and_single_leg.pdf) *(generated via `cmake -B build && cmake --build build`; see [`guides/latex_build_guide.md`](./guides/latex_build_guide.md))*
@@ -74,7 +76,7 @@ $$
 The position of the $i$-th foot tip $p_i^{(0)} = [x_i^{(0)},\; y_i^{(0)},\; z_i^{(0)}]^T$ in $\mathcal{F}_{0,i}$ is:
 
 $$
-p_i^{(0)}(q_i) = \begin{bmatrix} r_i \cos(q_{i,1}) \\ r_i \sin(q_{i,1}) \\ L_2 \sin(q_{i,2}) + L_3 \sin(q_{i,2} + q_{i,3}) \end{bmatrix}
+p_i^{(0)}(q_i) = \begin{bmatrix} r_i \cos(q_{i,1}) \\ r_i \sin(q_{i,1}) \\ -L_2 \sin(q_{i,2}) - L_3 \sin(q_{i,2} + q_{i,3}) \end{bmatrix}
 $$
 
 #### Body Frame ($\mathcal{F}_B$, Origin at CM)
@@ -95,7 +97,7 @@ $$
 Differentiating $p_i^{(0)}(q_i)$ with respect to time yields the local foot velocity $\dot{p}_i^{(0)} = J_i^{(0)}(q_i)\,\dot{q}_i$, where the $3 \times 3$ local geometric Jacobian $J_i^{(0)}(q_i) = \frac{\partial p_i^{(0)}}{\partial q_i}$ is:
 
 $$
-J_i^{(0)}(q_i) = \begin{bmatrix} -r_i s_1 & (-L_2 s_2 - L_3 s_{23}) c_1 & -L_3 s_{23} c_1 \\ r_i c_1 & (-L_2 s_2 - L_3 s_{23}) s_1 & -L_3 s_{23} s_1 \\ 0 & L_2 c_2 + L_3 c_{23} & L_3 c_{23} \end{bmatrix}
+J_i^{(0)}(q_i) = \begin{bmatrix} -r_i s_1 & (-L_2 s_2 - L_3 s_{23}) c_1 & -L_3 s_{23} c_1 \\ r_i c_1 & (-L_2 s_2 - L_3 s_{23}) s_1 & -L_3 s_{23} s_1 \\ 0 & -L_2 c_2 - L_3 c_{23} & -L_3 c_{23} \end{bmatrix}
 $$
 
 using the shorthand $c_1 = \cos(q_{i,1})$, $s_1 = \sin(q_{i,1})$, $c_2 = \cos(q_{i,2})$, $s_2 = \sin(q_{i,2})$, $c_{23} = \cos(q_{i,2} + q_{i,3})$, and $s_{23} = \sin(q_{i,2} + q_{i,3})$.
@@ -109,7 +111,7 @@ $$
 The determinant of the Jacobian is:
 
 $$
-\det J_i(q_i) = \det J_i^{(0)}(q_i) = -r_i L_2 L_3 \sin(q_{i,3})
+\det J_i(q_i) = \det J_i^{(0)}(q_i) = +r_i L_2 L_3 \sin(q_{i,3})
 $$
 
 Away from kinematic singularities ($r_i \neq 0$ and $q_{i,3} \notin \{0, \pm\pi\}$, i.e., the leg is neither collapsed onto the $z_{0,i}$ axis nor fully straightened/folded), the required joint angular velocities for a desired foot velocity $\dot{p}_i$ are:
@@ -151,20 +153,20 @@ $$
    For the nominal link lengths ($L_2 = 0.055\text{ m}$, $L_3 = 0.078\text{ m}$), this corresponds to $0.023\text{ m} \le \sqrt{D_i^2} \le 0.133\text{ m}$.
    *(In firmware, if $\sqrt{D_i^2} > L_2 + L_3 - \epsilon$ or $\sqrt{D_i^2} < |L_2 - L_3| + \epsilon$, the planar vector $[d_i,\; z_i^{(0)}]^T$ is scaled proportionally to the nearest valid boundary to prevent `NaN` errors and singularities.)*
 
-4. **Tibia Pitch Angle ($q_{i,3}$, *elbow-up* branch $q_{i,3} \in [-\pi, 0]$):**
+4. **Tibia Pitch Angle ($q_{i,3}$, *elbow-up* branch $q_{i,3} \in [0, \pi]$, bent toward belly):**
 
 $$
 c_{i,3} = \operatorname{clamp}\!\left(\frac{D_i^2 - L_2^2 - L_3^2}{2 L_2 L_3},\; -1,\; 1\right)
 $$
 
 $$
-q_{i,3} = \operatorname{atan2}\!\left(-\sqrt{1 - c_{i,3}^2},\; c_{i,3}\right)
+q_{i,3} = \operatorname{atan2}\!\left(+\sqrt{1 - c_{i,3}^2},\; c_{i,3}\right)
 $$
 
 5. **Femur Pitch Angle ($q_{i,2}$):**
 
 $$
-q_{i,2} = \operatorname{atan2}\!\left(z_i^{(0)},\; d_i\right) - \operatorname{atan2}\!\left(L_3 \sin(q_{i,3}),\; L_2 + L_3 \cos(q_{i,3})\right)
+q_{i,2} = \operatorname{atan2}\!\left(-z_i^{(0)},\; d_i\right) - \operatorname{atan2}\!\left(L_3 \sin(q_{i,3}),\; L_2 + L_3 \cos(q_{i,3})\right)
 $$
 
 6. **Physical Servo Angle and PCA9685 PWM Mapping:**
@@ -187,17 +189,17 @@ $$
 ## 3. Gait Modeling and Velocity-Driven Trajectory Generation
 
 ### 3.1 Gait Phase Formulation
-A periodic gait is defined by its cycle period $T$, duty factor $\beta \in (0,1)$ (fraction of the cycle each foot spends in ground contact), and per-leg phase offsets $\phi_i \in [0, 1)$ for $i \in \{1,2,3,4\}$ (FL, FR, RL, RR). At normalized global phase $\Phi(t) = (t / T) \bmod 1$, the local phase of leg $i$ is $\varphi_i = (\Phi + \phi_i) \bmod 1$:
+A periodic gait is defined by its cycle period $T$, duty factor $\beta \in (0,1)$ (fraction of the cycle each foot spends in ground contact), and per-leg phase offsets $\phi_i \in [0, 1)$ for $i \in \{1,2,3,4\}$ (FL, RL, FR, RR). At normalized global phase $\Phi(t) = (t / T) \bmod 1$, the local phase of leg $i$ is $\varphi_i = (\Phi + \phi_i) \bmod 1$:
 
 * **Stance Phase** ($\varphi_i \in [0, \beta)$): Foot is in contact with the ground, supporting and propelling the body. Normalized stance progress is $u_{\text{st}} = \varphi_i / \beta \in [0, 1)$.
 * **Swing Phase** ($\varphi_i \in [\beta, 1)$): Foot is lifted and advanced to the next foothold. Normalized swing progress is $u_{\text{sw}} = (\varphi_i - \beta) / (1 - \beta) \in [0, 1)$.
 
 ### 3.2 Crawl vs. Trot Gait Patterns
 
-| Gait | Duty Factor ($\beta$) | Legs in Stance | Phase Offsets $[\phi_1, \phi_2, \phi_3, \phi_4]$ (FL, FR, RL, RR) | Stability Type |
+| Gait | Duty Factor ($\beta$) | Legs in Stance | Phase Offsets $[\phi_1, \phi_2, \phi_3, \phi_4]$ (FL, RL, FR, RR) | Stability Type |
 | :--- | :---: | :--- | :---: | :--- |
-| **Crawl** | $0.75$ | 3 legs (1 swings at a time; sequence: RR → FR → RL → FL) | $[0.00,\; 0.50,\; 0.25,\; 0.75]$ | Statically stable (CM stays inside support triangle) |
-| **Trot** | $0.50$ | 2 diagonal legs (FL+RR / FR+RL) | $[0.00,\; 0.50,\; 0.50,\; 0.00]$ | Dynamically stable (rapid diagonal alternation) |
+| **Crawl** | $0.75$ | 3 legs (1 swings at a time; sequence: RR → FR → RL → FL) | $[0.00,\; 0.25,\; 0.50,\; 0.75]$ | Statically stable (CM stays inside support triangle) |
+| **Trot** | $0.50$ | 2 diagonal legs (FL+RR / RL+FR) | $[0.00,\; 0.50,\; 0.50,\; 0.00]$ | Dynamically stable (rapid diagonal alternation) |
 
 ### 3.3 Velocity-Driven Trajectory Generation (Twist $\to$ Foot Motion)
 

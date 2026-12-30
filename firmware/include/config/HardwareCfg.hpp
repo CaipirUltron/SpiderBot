@@ -21,7 +21,7 @@ constexpr uint8_t kBankStride = 4;
 constexpr uint8_t kServoFreq = 50;
 constexpr uint32_t kPcaOsc = 25000000UL;
 constexpr uint16_t kPulseMin = 200;
-constexpr uint16_t kPulseMax = 2800;
+constexpr uint16_t kPulseMax = 3000;
 constexpr uint16_t kPulseMid = 1500;
 
 // 4x4 PCA9685 bank layout: Leg 0..3 -> CH 0..2, 4..6, 8..10, 12..14 (CH 3,7,11,15 unused).

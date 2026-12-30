@@ -1,126 +1,66 @@
-# Spider Quadruped — Per-Joint Servo Mechanical Limits & Calibration
-# Single source of truth for both PlatformIO firmware (auto-generates
+# Spider Quadruped — 3-Point Per-Joint Angle Calibration & Mechanical Limits
+# Single source of truth for PlatformIO firmware (auto-generates
 # firmware/include/config/ServoCalibration.hpp on build) and future ROS 2 nodes.
 #
-# PCA9685 4x4 Bank Map:
-#   Leg 1 (FL): CH 0..2   (CH 3  unused)
-#   Leg 2 (FR): CH 4..6   (CH 7  unused)
-#   Leg 3 (RL): CH 8..10  (CH 11 unused)
-#   Leg 4 (RR): CH 12..14 (CH 15 unused)
+# Leg Numbering & PCA9685 4x4 Bank Map (matches kinematic diagrams):
+#   Leg 1 (FL — Front-Left):  CH 0..2   (CH 3  unused)  psi = +90 deg
+#   Leg 2 (RL — Rear-Left):   CH 4..6   (CH 7  unused)  psi = +90 deg
+#   Leg 3 (FR — Front-Right): CH 8..10  (CH 11 unused)  psi = -90 deg
+#   Leg 4 (RR — Rear-Right):  CH 12..14 (CH 15 unused)  psi = -90 deg
 #
-# Calibration Workflow:
-#   1. Flash `env:uno_servo_test` and open Serial Monitor (115200 baud).
-#   2. Use `sel <leg> <j>` and `+25` / `-25` to gently find each joint's
-#      safe mechanical stops (back off 20-30 us from hard plastic contact).
-#   3. Record `min_us`, `max_us`, and refined `neutral_us` below.
-#   4. Rebuild in PlatformIO — `ServoCalibration.hpp` updates automatically.
+# Right-Hand-Rule Angle Convention:
+#   - 0 deg (zero_us): leg stretched horizontally (Left for L1/L2, Right for L3/L4)
+#   - J1 (+q1): CCW viewed from above (+z Up)
+#   - J2, J3 (+q2, +q3): CW in side view (+y into screen) -> closes toward BELLY
+#   - J2, J3 (-q2, -q3): CCW in side view -> opens toward UP
+#
+# How to Calibrate:
+#   1. Use `sel <leg> <j>` + Up/Down arrows (and `unclamp` if needed) to find:
+#        - zero_us:       pulse (us) at 0 deg (stretched flat)
+#        - neg: [deg, us] pulse at -90 deg (or largest clean negative angle, e.g. [-45, us], or null)
+#        - pos: [deg, us] pulse at +90 deg (or largest clean positive angle, e.g. [+45, us], or null)
+#   2. Direction is inferred automatically from neg -> zero_us -> pos (no dir_sign needed).
+#   3. Rebuild in PlatformIO -> ServoCalibration.hpp updates automatically.
 
 global:
   pwm_freq_hz: 50
   hard_min_us: 200
-  hard_max_us: 2800
+  hard_max_us: 3000
+
+gait:
+  default_period_ms: 4000   # Full 4-leg crawl cycle period (ms)
+  min_period_ms: 1200       # Fastest allowed cycle period (ms)
+  max_period_ms: 8000       # Slowest allowed cycle period (ms)
+  speed_step_ms: 200        # Period change per Up/Down arrow press (ms)
+
+robot:
+  l1_mm: 28.0               # Coxa length (J1 -> J2)
+  l2_mm: 55.0               # Femur length (J2 -> J3)
+  l3_mm: 78.0               # Tibia length (J3 -> foot tip)
+  body_hx_mm: 35.0          # Shoulder half-spacing along +x_B (front/rear)
+  body_hy_mm: 35.0          # Shoulder half-spacing along +y_B (left/right)
+  stance_r_mm: 75.0         # Nominal foot radial distance from shoulder J1
+  stance_z_mm: -60.0        # Nominal foot Z below shoulder (< 0)
+  step_h_mm: 22.0           # Swing foot vertical clearance height
+  crawl_sway_mm: 12.0       # Horizontal CM sway away from lifted leg in Crawl
 
 legs:
   leg_1_fl:
-    j1_body:
-      channel: 0
-      servo_type: SG90
-      neutral_us: 1600
-      min_us: 1000
-      max_us: 2500
-      dir_sign: 1
-      notes: "calibrated"
-    j2_coxa:
-      channel: 1
-      servo_type: SG90
-      neutral_us: 1900
-      min_us: 1000
-      max_us: 2500
-      dir_sign: 1
-      notes: "calibrated"
-    j3_tibia:
-      channel: 2
-      servo_type: SG90
-      neutral_us: 1900
-      min_us: 300
-      max_us: 2400
-      dir_sign: 1
-      notes: "calibrated"
+    j1_body:  { ch:  0, type: SG90,  min_us: 300, max_us: 3000, stand_deg: -45, neg: [-90, 1000], zero_us: 2230, pos: [ 20, 2500] }
+    j2_coxa:  { ch:  1, type: SG90,  min_us: 300, max_us: 3000, stand_deg: -35, neg: [-90, 2330], zero_us: 1220, pos: [ 20, 1000] }
+    j3_tibia: { ch:  2, type: SG90,  min_us: 300, max_us: 3000, stand_deg: 115, neg: [-15, 300] , zero_us: 485, pos: [ 90, 1610] }
 
-  leg_2_fr:
-    j1_body:
-      channel: 4
-      servo_type: SG90
-      neutral_us: 1600
-      min_us: 1000
-      max_us: 2500
-      dir_sign: 1
-      notes: "calibrated"
-    j2_coxa:
-      channel: 5
-      servo_type: SG90
-      neutral_us: 1600
-      min_us: 1000
-      max_us: 2500
-      dir_sign: 1
-      notes: "calibrated"
-    j3_tibia:
-      channel: 6
-      servo_type: SG90
-      neutral_us: 1400
-      min_us: 300
-      max_us: 2400
-      dir_sign: 1
-      notes: "calibrated"
+  leg_2_rl:
+    j1_body:  { ch:  4, type: SG90,  min_us: 300, max_us: 3000, stand_deg:  45, neg: [-20, 1000], zero_us: 1145, pos: [ 90, 2270] }
+    j2_coxa:  { ch:  5, type: SG90,  min_us: 300, max_us: 3000, stand_deg: -35, neg: [-90, 1000], zero_us: 2000, pos: [ 45, 2500] }
+    j3_tibia: { ch:  6, type: SG90,  min_us: 300, max_us: 3000, stand_deg: 115, neg: null       , zero_us: 2800, pos: [ 90, 1690] }
 
-  leg_3_rl:
-    j1_body:
-      channel: 8
-      servo_type: SG90
-      neutral_us: 1600
-      min_us: 1000
-      max_us: 2500
-      dir_sign: 1
-      notes: "calibrated"
-    j2_coxa:
-      channel: 9
-      servo_type: SG90
-      neutral_us: 1700
-      min_us: 1000
-      max_us: 2500
-      dir_sign: 1
-      notes: "calibrated"
-    j3_tibia:
-      channel: 10
-      servo_type: SG90
-      neutral_us: 1900
-      min_us: 300
-      max_us: 2400
-      dir_sign: 1
-      notes: "calibrated"
+  leg_3_fr:
+    j1_body:  { ch:  8, type: SG90,  min_us: 300, max_us: 3000, stand_deg:  45, neg: [-30, 750], zero_us: 1130, pos: [ 90, 2275] }
+    j2_coxa:  { ch:  9, type: SG90,  min_us: 300, max_us: 3000, stand_deg: -35, neg: [-90, 950], zero_us: 2000, pos: [ 45, 2400] }
+    j3_tibia: { ch: 10, type: SG90,  min_us: 300, max_us: 3000, stand_deg: 115, neg: [-15, 2800], zero_us: 2650, pos: [ 90, 1600] }
 
   leg_4_rr:
-    j1_body:
-      channel: 12
-      servo_type: SG90
-      neutral_us: 1600
-      min_us: 1000
-      max_us: 2500
-      dir_sign: 1
-      notes: "calibrated"
-    j2_coxa:
-      channel: 13
-      servo_type: SG90
-      neutral_us: 1600
-      min_us: 1000
-      max_us: 2500
-      dir_sign: 1
-      notes: "calibrated"
-    j3_tibia:
-      channel: 14
-      servo_type: SG90
-      neutral_us: 1400
-      min_us: 300
-      max_us: 2400
-      dir_sign: 1
-      notes: "calibrated"
+    j1_body:  { ch: 12, type: SG90,  min_us: 300, max_us: 3000, stand_deg: -45, neg: [-90, 980], zero_us: 2120, pos: [ 30, 2500] }
+    j2_coxa:  { ch: 13, type: SG90,  min_us: 300, max_us: 3000, stand_deg: -35, neg: [-90, 2490], zero_us: 1400, pos: [ 45, 975] }
+    j3_tibia: { ch: 14, type: SG90,  min_us: 300, max_us: 3000, stand_deg: 115, neg: [-10, 340], zero_us: 560, pos: [ 90, 1660] }
