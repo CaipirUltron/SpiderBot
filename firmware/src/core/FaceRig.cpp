@@ -44,8 +44,7 @@ bool stepI8(int8_t& cur, int8_t tgt) {
         cur = tgt;
         return false;
     }
-    // 25% exponential ease-out using pure integer math (alpha = 0.25).
-    int16_t step = diff / 4;
+    int16_t step = diff / OledFaceConfig::kEaseDivisor;
     if (step == 0) {
         step = (diff > 0) ? 1 : -1;
     }
@@ -62,7 +61,7 @@ bool stepU8(uint8_t& cur, uint8_t tgt) {
         cur = tgt;
         return false;
     }
-    int16_t step = diff / 4;
+    int16_t step = diff / OledFaceConfig::kEaseDivisor;
     if (step == 0) {
         step = (diff > 0) ? 1 : -1;
     }
@@ -74,6 +73,7 @@ bool stepEye(EyeState& cur, const EyeState& tgt) {
     bool moving = false;
     moving |= stepI8(cur.eye_dx, tgt.eye_dx);
     moving |= stepI8(cur.eye_dy, tgt.eye_dy);
+    moving |= stepU8(cur.height_scale, tgt.height_scale);
     moving |= stepI8(cur.pupil_x, tgt.pupil_x);
     moving |= stepI8(cur.pupil_y, tgt.pupil_y);
     moving |= stepU8(cur.pupil_scale, tgt.pupil_scale);
@@ -94,53 +94,64 @@ bool stepFace(FaceState& cur, const FaceState& tgt) {
 }
 
 void pickAutoMood(uint8_t frame_idx, EyeMood& mood, int8_t& gx, int8_t& gy, uint8_t& blink_step) {
-    // 10 phases mapped cleanly across 0..255 so uint8_t wraps seamlessly.
+    // 11 phases mapped across 0..255 so uint8_t wraps seamlessly.
     blink_step = FaceRig::kBlinkFrames;
     gx = 0;
     gy = 0;
-    uint8_t slot = static_cast<uint8_t>((static_cast<uint16_t>(frame_idx) * 10U) / 256U);
+    uint8_t slot = static_cast<uint8_t>((static_cast<uint16_t>(frame_idx) * 11U) / 256U);
     switch (slot) {
         case 0:
             mood = EyeMood::Neutral;
             gx = -85;
-            if (frame_idx >= 19) {
-                blink_step = frame_idx - 19;
+            if (frame_idx >= 16) {
+                blink_step = frame_idx - 16;
             }
             break;
         case 1:
             mood = EyeMood::Neutral;
             gx = 85;
-            gy = -30;
+            gy = -35;
             break;
         case 2:
             mood = EyeMood::Happy;
             break;
         case 3:
-            mood = EyeMood::Angry;
+            mood = EyeMood::Surprised;
             break;
         case 4:
-            mood = EyeMood::Confused;
+            mood = EyeMood::Suspicious;
             break;
         case 5:
-            mood = EyeMood::Sad;
+            mood = EyeMood::Angry;
             break;
         case 6:
-            mood = EyeMood::Excited;
+            mood = EyeMood::Sad;
             break;
         case 7:
-            mood = EyeMood::Crazy;
+            mood = EyeMood::Confused;
             break;
         case 8:
-            mood = EyeMood::Sleepy;
+            mood = EyeMood::Excited;
+            break;
+        case 9:
+            mood = EyeMood::Crazy;
             break;
         default:
-            mood = EyeMood::Suspicious;
+            mood = EyeMood::Sleepy;
             break;
     }
 }
 
 bool isDynamicMood(EyeMood mood) {
-    return mood == EyeMood::Auto || mood == EyeMood::Excited || mood == EyeMood::Crazy;
+    if (mood == EyeMood::Auto) {
+        return true;
+    }
+    uint8_t idx = static_cast<uint8_t>(mood);
+    if (idx == 0 || idx > OledFaceConfig::kPresetCount) {
+        return false;
+    }
+    MoodPresetCfg cfg = OledFaceConfig::loadMoodPreset(idx - 1);
+    return cfg.bounce || cfg.orbit;
 }
 
 }  // namespace
@@ -216,7 +227,7 @@ bool FaceRig::update() {
             int8_t gy = 0;
             pickAutoMood(m_frame, auto_mood, gx, gy, m_auto_blink);
             m_target = buildMoodFace(auto_mood, gx, gy, m_frame);
-        } else if (m_mood == EyeMood::Excited || m_mood == EyeMood::Crazy) {
+        } else if (isDynamicMood(m_mood)) {
             m_target = buildMoodFace(m_mood, m_gaze_x, m_gaze_y, m_frame);
         }
     }
@@ -248,6 +259,7 @@ bool FaceRig::needsUpdate() const {
 void FaceRig::clampEyeState(EyeState& state) {
     state.eye_dx = static_cast<int8_t>(clampInt(state.eye_dx, -100, 100));
     state.eye_dy = static_cast<int8_t>(clampInt(state.eye_dy, -100, 100));
+    state.height_scale = static_cast<uint8_t>(clampInt(state.height_scale, 15, 145));
     state.pupil_scale = static_cast<uint8_t>(clampInt(state.pupil_scale, 15, 65));
     state.top_close = static_cast<uint8_t>(clampInt(state.top_close, 0, 100));
     state.top_tilt = static_cast<int8_t>(clampInt(state.top_tilt, -100, 100));
@@ -274,89 +286,60 @@ FaceState FaceRig::buildMoodFace(
     uint8_t frame_idx
 ) {
     FaceState face;
+    uint8_t raw_idx = static_cast<uint8_t>(mood);
+    uint8_t p_idx = (raw_idx >= 1 && raw_idx <= OledFaceConfig::kPresetCount) ? (raw_idx - 1) : 0;
+    MoodPresetCfg cfg = OledFaceConfig::loadMoodPreset(p_idx);
 
     for (uint8_t idx = 0; idx < 4; ++idx) {
         EyeState& eye = face.eyes[idx];
         bool is_left = (idx < 2);
-        int16_t px = gaze_x;
-        int16_t py = gaze_y;
 
-        switch (mood) {
-            case EyeMood::Happy:
-                eye.pupil_scale = 37;
-                py -= 15;
-                eye.bot_close = 25;
-                eye.sparkle = 30;
-                break;
-            case EyeMood::Angry:
-                eye.pupil_scale = 25;
-                eye.top_close = 28;
-                eye.top_tilt = 90;
-                break;
-            case EyeMood::Sad:
-                eye.eye_dy = 25;
-                py += 35;
-                eye.top_close = 22;
-                eye.top_tilt = -85;
-                eye.sparkle = 30;
-                break;
-            case EyeMood::Confused:
-                px += 25;
-                py -= 10;
-                if (is_left) {
-                    eye.eye_dy = 20;
-                    eye.top_close = 60;
-                    eye.pupil_scale = 22;
-                } else {
-                    eye.eye_dy = -20;
-                    eye.pupil_scale = 38;
-                }
-                break;
-            case EyeMood::Excited: {
-                constexpr int8_t kBounce[4] = {0, -45, -75, -25};
-                eye.eye_dy = kBounce[(frame_idx / 2) % 4];
-                eye.pupil_scale = 40;
-                eye.sparkle = 100;
-                break;
-            }
-            case EyeMood::Crazy: {
-                constexpr int8_t kOrbitX[8] = {-75, -35, 35, 75, 55, 0, -55, -20};
-                constexpr int8_t kOrbitY[8] = {-55, 55, -35, 35, 70, -70, 20, -35};
-                uint8_t step = (frame_idx / 2) % 8;
-                int8_t dir = is_left ? 1 : -1;
-                eye.eye_dy = (step & 1) ? (20 * dir) : (-20 * dir);
-                eye.pupil_scale = is_left ? 16 : 44;
-                px += kOrbitX[step] * dir;
-                py += kOrbitY[step] * -dir;
-                break;
-            }
-            case EyeMood::Focused:
-                py += 15;
-                eye.top_close = 62;
-                eye.bot_close = 18;
-                break;
-            case EyeMood::Sleepy:
-                eye.eye_dy = 35;
-                py += 25;
-                eye.pupil_scale = 26;
-                eye.top_close = 78;
-                eye.top_tilt = -25;
-                eye.bot_close = 15;
-                break;
-            case EyeMood::Suspicious:
-                px += 55;
-                eye.pupil_scale = 24;
-                eye.top_close = 52;
-                eye.top_tilt = is_left ? 35 : 10;
-                eye.bot_close = 45;
-                break;
-            case EyeMood::Neutral:
-            case EyeMood::Auto:
-            default:
-                break;
+        int16_t gx = static_cast<int16_t>(gaze_x) + cfg.gaze_x;
+        int16_t gy = static_cast<int16_t>(gaze_y) + cfg.gaze_y;
+        int16_t edx = 0;
+        int16_t edy = is_left ? cfg.eye_dy_l : cfg.eye_dy_r;
+        int16_t h_pct = is_left ? cfg.height_l : cfg.height_r;
+
+        eye.pupil_scale = is_left ? cfg.pupil_scale_l : cfg.pupil_scale_r;
+        eye.top_close = is_left ? cfg.top_close_l : cfg.top_close_r;
+        eye.top_tilt = is_left ? cfg.top_tilt_l : cfg.top_tilt_r;
+        eye.bot_close = is_left ? cfg.bot_close_l : cfg.bot_close_r;
+        eye.bot_tilt = is_left ? cfg.bot_tilt_l : cfg.bot_tilt_r;
+        eye.sparkle = cfg.sparkle;
+
+        if (cfg.bounce) {
+            constexpr int8_t kBounce[4] = {0, -45, -75, -25};
+            edy += kBounce[(frame_idx / 2) % 4];
         }
-        eye.pupil_x = static_cast<int8_t>(clampInt(px, -100, 100));
-        eye.pupil_y = static_cast<int8_t>(clampInt(py, -100, 100));
+
+        if (cfg.orbit) {
+            constexpr int8_t kOrbitX[8] = {-70, -35, 35, 70, 50, 0, -50, -20};
+            constexpr int8_t kOrbitY[8] = {-50, 50, -35, 35, 65, -65, 20, -35};
+            uint8_t step = (frame_idx / 2) % 8;
+            int8_t dir = is_left ? 1 : -1;
+            edy += (step & 1) ? (22 * dir) : (-22 * dir);
+            gx += kOrbitX[step] * dir;
+            gy += kOrbitY[step] * -dir;
+        }
+
+        gx = clampInt(gx, -100, 100);
+        gy = clampInt(gy, -100, 100);
+
+        // Shift the whole 4-eye cluster + Cozmo perspective height boost in both modes.
+        edx += gx;
+        edy += gy;
+        int16_t side_sign = is_left ? -1 : 1;
+        int16_t persp = (gx * side_sign * OledFaceConfig::kGazePerspPct) / 100;
+        h_pct += (persp > 0) ? persp : (persp / 2);
+
+        if (OledFaceConfig::kShowPupils) {
+            eye.pupil_x = static_cast<int8_t>(gx);
+            eye.pupil_y = static_cast<int8_t>(gy);
+        }
+
+        eye.eye_dx = static_cast<int8_t>(clampInt(edx, -100, 100));
+        eye.eye_dy = static_cast<int8_t>(clampInt(edy, -100, 100));
+        eye.height_scale = static_cast<uint8_t>(clampInt(h_pct, 15, 145));
         clampEyeState(eye);
     }
     return face;

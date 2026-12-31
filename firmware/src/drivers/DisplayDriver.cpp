@@ -1,26 +1,8 @@
 #include "drivers/DisplayDriver.hpp"
 
+#include "config/OledFaceConfig.hpp"
+
 namespace {
-
-struct AnimeEye {
-    int16_t x;
-    int16_t y;
-    uint8_t w;
-    uint8_t h;
-    uint8_t r;
-    uint8_t max_dx;
-    uint8_t max_dy;
-    bool is_left;
-};
-
-// Left-to-right: 0 = Outer-L, 1 = Inner-L, 2 = Inner-R, 3 = Outer-R.
-// max_dx = 3 leaves >= 2 px gap even if neighboring eyes shift toward each other.
-constexpr AnimeEye kAnimeEyes[4] = {
-    {15, 24, 18, 24, 8, 3, 10, true},
-    {46, 36, 28, 38, 12, 3, 7, true},
-    {82, 36, 28, 38, 12, 3, 7, false},
-    {113, 24, 18, 24, 8, 3, 10, false},
-};
 
 int16_t clampInt(int16_t val, int16_t min_v, int16_t max_v) {
     if (val < min_v) {
@@ -40,9 +22,10 @@ void drawStarSparkle(Adafruit_SSD1306& oled, int16_t cx, int16_t cy, uint8_t arm
 
 void drawTopLid(
     Adafruit_SSD1306& oled,
-    const AnimeEye& eye,
+    const EyeRectCfg& eye,
     int16_t left,
     int16_t top,
+    int16_t eff_h,
     uint8_t close_v,
     int8_t tilt_v
 ) {
@@ -50,9 +33,9 @@ void drawTopLid(
         return;
     }
     int16_t right = left + eye.w;
-    int16_t bottom = top + eye.h;
-    int16_t base_y = top + (static_cast<int16_t>(eye.h) * close_v) / 200;
-    int16_t tilt_px = static_cast<int16_t>((static_cast<int32_t>(eye.h) * 28 * tilt_v) / 10000);
+    int16_t bottom = top + eff_h;
+    int16_t base_y = top + (eff_h * close_v) / 200;
+    int16_t tilt_px = static_cast<int16_t>((static_cast<int32_t>(eff_h) * 28 * tilt_v) / 10000);
 
     // Positive tilt slopes inward (\ on left eyes, / on right eyes).
     int16_t y_left = clampInt(eye.is_left ? (base_y - tilt_px) : (base_y + tilt_px), top, bottom);
@@ -67,9 +50,10 @@ void drawTopLid(
 
 void drawBotLid(
     Adafruit_SSD1306& oled,
-    const AnimeEye& eye,
+    const EyeRectCfg& eye,
     int16_t left,
     int16_t top,
+    int16_t eff_h,
     uint8_t close_v,
     int8_t tilt_v
 ) {
@@ -77,9 +61,9 @@ void drawBotLid(
         return;
     }
     int16_t right = left + eye.w;
-    int16_t bottom = top + eye.h;
-    int16_t base_y = bottom - (static_cast<int16_t>(eye.h) * close_v) / 200;
-    int16_t tilt_px = static_cast<int16_t>((static_cast<int32_t>(eye.h) * 28 * tilt_v) / 10000);
+    int16_t bottom = top + eff_h;
+    int16_t base_y = bottom - (eff_h * close_v) / 200;
+    int16_t tilt_px = static_cast<int16_t>((static_cast<int32_t>(eff_h) * 28 * tilt_v) / 10000);
 
     int16_t y_left = clampInt(eye.is_left ? (base_y + tilt_px) : (base_y - tilt_px), top, bottom);
     int16_t y_right = clampInt(eye.is_left ? (base_y - tilt_px) : (base_y + tilt_px), top, bottom);
@@ -93,63 +77,84 @@ void drawBotLid(
 
 void drawSingleEye(
     Adafruit_SSD1306& oled,
-    const AnimeEye& eye,
+    const EyeRectCfg& eye,
     const EyeState& state,
     uint8_t blink_lvl
 ) {
-    int16_t eye_x = eye.x + (static_cast<int16_t>(state.eye_dx) * eye.max_dx) / 100;
-    int16_t eye_y = eye.y + (static_cast<int16_t>(state.eye_dy) * eye.max_dy) / 100;
-    int16_t left = eye_x - eye.w / 2;
-    int16_t top = eye_y - eye.h / 2;
-    oled.fillRoundRect(left, top, eye.w, eye.h, eye.r, SSD1306_WHITE);
+    int16_t eff_h = (static_cast<int16_t>(eye.h) * state.height_scale) / 100;
 
-    int16_t pupil_r = (static_cast<int16_t>(eye.w) * state.pupil_scale) / 100;
-    if (pupil_r < 2) {
-        pupil_r = 2;
+    // Squash blink keeps crisp rounded corners all the way down to a 2 px horizontal bar.
+    if (blink_lvl > 0) {
+        constexpr uint8_t kBlinkScale[5] = {100, 70, 40, 18, 0};
+        uint8_t b_idx = (blink_lvl > 4) ? 4 : blink_lvl;
+        eff_h = (eff_h * kBlinkScale[b_idx]) / 100;
     }
-    int16_t max_dx = (eye.w / 2) - pupil_r - 2;
-    int16_t max_dy = (eye.h / 2) - pupil_r - 2;
-    if (max_dx < 0) {
-        max_dx = 0;
+    if (eff_h < 2) {
+        eff_h = 2;
     }
-    if (max_dy < 0) {
-        max_dy = 0;
+    if (eff_h > 60) {
+        eff_h = 60;
     }
 
-    int16_t px = eye_x + (static_cast<int16_t>(state.pupil_x) * max_dx) / 100;
-    int16_t py = eye_y + (static_cast<int16_t>(state.pupil_y) * max_dy) / 100;
-    oled.fillCircle(px, py, pupil_r, SSD1306_BLACK);
+    int16_t eye_x = eye.x + (static_cast<int16_t>(state.eye_dx) * OledFaceConfig::kGazeTravelX) / 100;
+    int16_t eye_y = eye.y + (static_cast<int16_t>(state.eye_dy) * OledFaceConfig::kGazeTravelY) / 100;
 
-    if (state.sparkle >= 40) {
-        uint8_t max_arm = (eye.w >= 24) ? 4 : 2;
-        uint8_t arm = static_cast<uint8_t>(
-            1 + (static_cast<uint16_t>(state.sparkle - 40) * (max_arm - 1)) / 60
-        );
-        drawStarSparkle(oled, px, py, arm);
-    } else if (eye.w >= 24) {
-        int16_t hi_off = (pupil_r >= 7) ? 3 : 2;
-        oled.fillCircle(px - hi_off, py - hi_off, 2, SSD1306_WHITE);
-        if (state.sparkle >= 20) {
-            oled.fillRect(px + 2, py + 2, 2, 2, SSD1306_WHITE);
-        } else {
-            oled.drawPixel(px + hi_off, py + hi_off, SSD1306_WHITE);
+    int16_t left = clampInt(eye_x - eye.w / 2, 1, oled.width() - eye.w - 1);
+    int16_t top = clampInt(eye_y - eff_h / 2, 1, oled.height() - eff_h - 1);
+    int16_t cx = left + eye.w / 2;
+    int16_t cy = top + eff_h / 2;
+
+    uint8_t eff_r = eye.r;
+    if (eff_r > static_cast<uint8_t>(eff_h / 2)) {
+        eff_r = static_cast<uint8_t>(eff_h / 2);
+    }
+    oled.fillRoundRect(left, top, eye.w, eff_h, eff_r, SSD1306_WHITE);
+
+    if (OledFaceConfig::kShowPupils && eff_h >= 12) {
+        int16_t pupil_r = (static_cast<int16_t>(eye.w) * state.pupil_scale) / 100;
+        if (pupil_r < 2) {
+            pupil_r = 2;
         }
-    } else {
-        oled.fillCircle(px - 1, py - 1, 1, SSD1306_WHITE);
-        oled.drawPixel(px + 2, py + 2, SSD1306_WHITE);
+        int16_t max_r = (eff_h / 2) - 2;
+        if (pupil_r > max_r) {
+            pupil_r = max_r;
+        }
+        int16_t max_dx = (eye.w / 2) - pupil_r - 2;
+        int16_t max_dy = (eff_h / 2) - pupil_r - 2;
+        if (max_dx < 0) {
+            max_dx = 0;
+        }
+        if (max_dy < 0) {
+            max_dy = 0;
+        }
+
+        int16_t px = cx + (static_cast<int16_t>(state.pupil_x) * max_dx) / 100;
+        int16_t py = cy + (static_cast<int16_t>(state.pupil_y) * max_dy) / 100;
+        oled.fillCircle(px, py, pupil_r, SSD1306_BLACK);
+
+        if (state.sparkle >= 40) {
+            uint8_t max_arm = (eye.w >= 20) ? 4 : 2;
+            uint8_t arm = static_cast<uint8_t>(
+                1 + (static_cast<uint16_t>(state.sparkle - 40) * (max_arm - 1)) / 60
+            );
+            drawStarSparkle(oled, px, py, arm);
+        } else if (eye.w >= 20) {
+            int16_t hi_off = (pupil_r >= 7) ? 3 : 2;
+            oled.fillCircle(px - hi_off, py - hi_off, 2, SSD1306_WHITE);
+            if (state.sparkle >= 20) {
+                oled.fillRect(px + 2, py + 2, 2, 2, SSD1306_WHITE);
+            } else {
+                oled.drawPixel(px + hi_off, py + hi_off, SSD1306_WHITE);
+            }
+        } else {
+            oled.fillCircle(px - 1, py - 1, 1, SSD1306_WHITE);
+            oled.drawPixel(px + 2, py + 2, SSD1306_WHITE);
+        }
     }
 
-    uint8_t blink_pct = static_cast<uint8_t>(blink_lvl * 25);
-    uint8_t eff_top = (blink_pct > state.top_close) ? blink_pct : state.top_close;
-    uint8_t eff_bot = (blink_pct > state.bot_close) ? blink_pct : state.bot_close;
-    int8_t top_tilt = (blink_lvl >= 3) ? 0 : state.top_tilt;
-    int8_t bot_tilt = (blink_lvl >= 3) ? 0 : state.bot_tilt;
-
-    drawTopLid(oled, eye, left, top, eff_top, top_tilt);
-    drawBotLid(oled, eye, left, top, eff_bot, bot_tilt);
-
-    if (blink_lvl >= 4) {
-        oled.drawFastHLine(left + 2, eye_y, eye.w - 4, SSD1306_WHITE);
+    if (eff_h >= 8 && blink_lvl < 3) {
+        drawTopLid(oled, eye, left, top, eff_h, state.top_close, state.top_tilt);
+        drawBotLid(oled, eye, left, top, eff_h, state.bot_close, state.bot_tilt);
     }
 }
 
@@ -291,7 +296,8 @@ void DisplayDriver::drawFace(const FaceState& face, uint8_t blink_lvl) {
     }
     clear();
     for (uint8_t idx = 0; idx < 4; ++idx) {
-        drawSingleEye(m_oled, kAnimeEyes[idx], face.eyes[idx], blink_lvl);
+        EyeRectCfg eye = OledFaceConfig::loadEyeRect(idx);
+        drawSingleEye(m_oled, eye, face.eyes[idx], blink_lvl);
     }
     show();
 }

@@ -1,0 +1,57 @@
+# Spider Quadruped — OLED 4-Eye Face Rig & Bring-Up Configuration
+# Single source of truth for [env:uno_oled_test] (auto-generates
+# firmware/include/config/OledFaceConfig.hpp on PlatformIO build).
+#
+# Edit any setting below and click Build/Upload — no C++ edits needed.
+
+startup:
+  # Startup mode: eyes_auto | slide_demo | hold_mood | rig_studio
+  mode: eyes_auto
+  # Used when mode == hold_mood (or initial mood before tweaking):
+  # neutral | happy | surprised | suspicious | angry | sad | confused | excited | crazy | focused | sleepy
+  default_mood: neutral
+  # Compile-time eye style:
+  #   false = Solid rounded-rectangle eyes (Cozmo/Vector style; gaze shifts all 4 eyes on screen)
+  #   true  = Rounded-rectangle eyes with pupils & catchlights inside
+  show_pupils: false
+  slide_period_ms: 4000
+  frame_ms: 40                  # 40 ms = 25 FPS
+
+geometry:
+  # 4-eye symmetric layout centered on 128x64 (x_offset is distance from center x=64).
+  # Smaller corner radius r gives crisp rectangular eyes with slightly rounded corners.
+  inner: { x_offset: 16, y: 34, w: 24, h: 30, r: 5 }
+  outer: { x_offset: 40, y: 28, w: 15, h: 20, r: 4 }
+  # Whole-face travel limits (px) when looking left/right/up/down in no-pupil mode
+  gaze_travel_x_px: 14
+  gaze_travel_y_px: 10
+  # Perspective height boost (%) on the side the robot looks toward in no-pupil mode (0 = pure rigid)
+  gaze_persp_pct: 12
+
+animation:
+  ease_divisor: 4               # 4 = 25% exponential ease-out (~0.35 s smooth glide); smaller = faster
+
+# Mood presets built purely from EyeState parameters.
+# Supported keys per mood:
+#   height / height_l / height_r       : 15..145 (% of base rectangle height; 100 = normal)
+#   pupil_scale / _l / _r              : 15..65  (% of eye width; used when show_pupils: true)
+#   top_close / _l / _r                : 0..100  (flat upper lid closure)
+#   top_tilt / _l / _r                 : -100..+100 (+100 = angry \ /, -100 = sad / \)
+#   bot_close / _l / _r                : 0..100  (lower lid closure)
+#   bot_tilt / _l / _r                 : -100..+100
+#   eye_dy / eye_dy_l / eye_dy_r       : -100..+100 (vertical eye offset %)
+#   gaze_x, gaze_y                     : -100..+100 (default mood gaze bias)
+#   sparkle                            : 0..100 (0 normal, 30 bright, 100 '+' star)
+#   bounce, orbit                      : true/false (dynamic frame animations)
+moods:
+  neutral:    { height: 100, pupil_scale: 30 }
+  happy:      { height: 108, pupil_scale: 38, bot_close: 22, eye_dy: -15, gaze_y: -15, sparkle: 30 }
+  surprised:  { height: 138, pupil_scale: 22, eye_dy: -10, sparkle: 30 }
+  suspicious: { height: 46,  pupil_scale: 24, top_tilt_l: 18, top_tilt_r: 5, eye_dy: 10, gaze_x: 55 }
+  angry:      { height: 95,  pupil_scale: 25, top_close: 20, top_tilt: 90 }
+  sad:        { height: 90,  pupil_scale: 30, top_close: 18, top_tilt: -85, eye_dy: 25, gaze_y: 30, sparkle: 30 }
+  confused:   { height_l: 62, height_r: 122, pupil_scale_l: 22, pupil_scale_r: 38, eye_dy_l: 20, eye_dy_r: -20, gaze_x: 25, gaze_y: -10 }
+  excited:    { height: 118, pupil_scale: 40, sparkle: 100, bounce: true }
+  crazy:      { height_l: 68, height_r: 124, pupil_scale_l: 16, pupil_scale_r: 44, orbit: true }
+  focused:    { height: 60,  pupil_scale: 28, eye_dy: 10, gaze_y: 15 }
+  sleepy:     { height: 30,  pupil_scale: 26, top_tilt: -20, eye_dy: 35, gaze_y: 25 }

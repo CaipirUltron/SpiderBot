@@ -4,19 +4,19 @@
 #include <stdint.h>
 
 #include "config/HardwareCfg.hpp"
+#include "config/OledFaceConfig.hpp"
 #include "core/FaceRig.hpp"
 #include "drivers/DisplayDriver.hpp"
 #include "utils/I2cScanner.hpp"
 
 namespace {
 
-constexpr uint32_t kSlideMs = 4000UL;
-constexpr uint32_t kFrameMs = 40UL;
 constexpr uint8_t kSlideCount = 5;
 constexpr uint8_t kEyesSlide = 4;
 constexpr uint8_t kBoxSize = 12;
 
-constexpr int8_t kEyeStep = 35;
+constexpr int8_t kEyeStep = 30;
+constexpr int8_t kHeightStep = 10;
 constexpr int8_t kGazeStep = 30;
 constexpr int8_t kSizeStep = 4;
 constexpr int8_t kLidStep = 10;
@@ -71,23 +71,23 @@ void stepBox() {
 void printNormalMenu() {
     Serial.println(F("=== Normal Mode (single key, no Enter) ==="));
     Serial.println(F("  [e] Eyes Auto   [a] 5-Slide Demo   [0-4] Hold Slide   [m] Rig Studio"));
-    Serial.println(F("  Emotions: [n] Neutral  [h] Happy  [g] Angry  [s] Sad  [u] Confused"));
-    Serial.println(F("            [x] Excited  [z] Crazy  [f] Focused  [y] Sleepy  [q] Suspicious  [b] Blink"));
+    Serial.println(F("  Emotions: [n] Neutral  [h] Happy  [o] Surprised  [q] Suspicious  [g] Angry"));
+    Serial.println(F("            [s] Sad  [u] Confused  [x] Excited  [z] Crazy  [f] Focused  [y] Sleepy  [b] Blink"));
     Serial.println(F("  Gaze (independent): [i] Up  [k] Down  [j] Left  [l] Right  [c] Center"));
 }
 
 void printRigMenu() {
     Serial.println(F("=== Rig Studio Mode (manual per-eye control) ==="));
     Serial.println(F("  Select: [1] Out-L [2] In-L [3] In-R [4] Out-R [5] All [6] Left [7] Right"));
-    Serial.println(F("  EyePos: [t/g/f/h] Move   [r] Center Eye   [v] Sparkle (0/30/100)"));
-    Serial.println(F("  Pupil:  [w/s/a/d] Move   [c] Center       [+/-] Size"));
+    Serial.println(F("  EyeBox: [t/g/f/h] Move   [r] Center   [[/]] Height   [v] Sparkle"));
+    Serial.println(F("  Pupil:  [w/s/a/d] Move   [c] Center   [+/-] Size"));
     Serial.println(F("  TopLid: [u/j] Close/Open   [i/k] Tilt In/Out"));
     Serial.println(F("  BotLid: [o/l] Close/Open   [,/.] Tilt In/Out"));
     Serial.println(F("  Tools:  [p] Print Values   [0] Reset Selected   [b] Blink   [m] Exit"));
 }
 
 void printRigSnapshot() {
-    Serial.println(F("--- FaceState (edx, edy, px, py, scale, topC, topT, botC, botT, spk) ---"));
+    Serial.println(F("--- FaceState (edx, edy, h, px, py, scale, topC, topT, botC, botT, spk) ---"));
     const FaceState& face = g_rig.target();
     for (uint8_t idx = 0; idx < 4; ++idx) {
         const EyeState& e = face.eyes[idx];
@@ -97,6 +97,8 @@ void printRigSnapshot() {
         Serial.print(e.eye_dx);
         Serial.print(F(", "));
         Serial.print(e.eye_dy);
+        Serial.print(F(", "));
+        Serial.print(e.height_scale);
         Serial.print(F(", "));
         Serial.print(e.pupil_x);
         Serial.print(F(", "));
@@ -176,6 +178,7 @@ void holdEyeMood(EyeMood mood, const __FlashStringHelper* label) {
 void applyRigDelta(
     int8_t d_ex,
     int8_t d_ey,
+    int8_t d_h,
     int8_t dx,
     int8_t dy,
     int8_t d_scale,
@@ -191,6 +194,7 @@ void applyRigDelta(
         EyeState e = g_rig.target().eyes[idx];
         e.eye_dx = static_cast<int8_t>(constrain(static_cast<int16_t>(e.eye_dx) + d_ex, -100, 100));
         e.eye_dy = static_cast<int8_t>(constrain(static_cast<int16_t>(e.eye_dy) + d_ey, -100, 100));
+        e.height_scale = static_cast<uint8_t>(constrain(static_cast<int16_t>(e.height_scale) + d_h, 15, 145));
         e.pupil_x = static_cast<int8_t>(constrain(static_cast<int16_t>(e.pupil_x) + dx, -100, 100));
         e.pupil_y = static_cast<int8_t>(constrain(static_cast<int16_t>(e.pupil_y) + dy, -100, 100));
         e.pupil_scale = static_cast<uint8_t>(constrain(static_cast<int16_t>(e.pupil_scale) + d_scale, 15, 65));
@@ -230,16 +234,22 @@ bool handleRigKey(char key) {
             Serial.println(F("[RIG] Selected Right Pair (3,4)"));
             return false;
         case 't':
-            applyRigDelta(0, -kEyeStep, 0, 0, 0, 0, 0, 0, 0);
+            applyRigDelta(0, -kEyeStep, 0, 0, 0, 0, 0, 0, 0, 0);
             return true;
         case 'g':
-            applyRigDelta(0, kEyeStep, 0, 0, 0, 0, 0, 0, 0);
+            applyRigDelta(0, kEyeStep, 0, 0, 0, 0, 0, 0, 0, 0);
             return true;
         case 'f':
-            applyRigDelta(-kEyeStep, 0, 0, 0, 0, 0, 0, 0, 0);
+            applyRigDelta(-kEyeStep, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return true;
         case 'h':
-            applyRigDelta(kEyeStep, 0, 0, 0, 0, 0, 0, 0, 0);
+            applyRigDelta(kEyeStep, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            return true;
+        case '[':
+            applyRigDelta(0, 0, -kHeightStep, 0, 0, 0, 0, 0, 0, 0);
+            return true;
+        case ']':
+            applyRigDelta(0, 0, kHeightStep, 0, 0, 0, 0, 0, 0, 0);
             return true;
         case 'r':
             for (uint8_t idx = 0; idx < 4; ++idx) {
@@ -247,6 +257,7 @@ bool handleRigKey(char key) {
                     EyeState e = g_rig.target().eyes[idx];
                     e.eye_dx = 0;
                     e.eye_dy = 0;
+                    e.height_scale = 100;
                     g_rig.setEye(idx, e);
                 }
             }
@@ -261,16 +272,16 @@ bool handleRigKey(char key) {
             }
             return true;
         case 'w':
-            applyRigDelta(0, 0, 0, -kGazeStep, 0, 0, 0, 0, 0);
+            applyRigDelta(0, 0, 0, 0, -kGazeStep, 0, 0, 0, 0, 0);
             return true;
         case 's':
-            applyRigDelta(0, 0, 0, kGazeStep, 0, 0, 0, 0, 0);
+            applyRigDelta(0, 0, 0, 0, kGazeStep, 0, 0, 0, 0, 0);
             return true;
         case 'a':
-            applyRigDelta(0, 0, -kGazeStep, 0, 0, 0, 0, 0, 0);
+            applyRigDelta(0, 0, 0, -kGazeStep, 0, 0, 0, 0, 0, 0);
             return true;
         case 'd':
-            applyRigDelta(0, 0, kGazeStep, 0, 0, 0, 0, 0, 0);
+            applyRigDelta(0, 0, 0, kGazeStep, 0, 0, 0, 0, 0, 0);
             return true;
         case 'c':
             for (uint8_t idx = 0; idx < 4; ++idx) {
@@ -284,34 +295,34 @@ bool handleRigKey(char key) {
             return true;
         case '+':
         case '=':
-            applyRigDelta(0, 0, 0, 0, kSizeStep, 0, 0, 0, 0);
+            applyRigDelta(0, 0, 0, 0, 0, kSizeStep, 0, 0, 0, 0);
             return true;
         case '-':
-            applyRigDelta(0, 0, 0, 0, -kSizeStep, 0, 0, 0, 0);
+            applyRigDelta(0, 0, 0, 0, 0, -kSizeStep, 0, 0, 0, 0);
             return true;
         case 'u':
-            applyRigDelta(0, 0, 0, 0, 0, kLidStep, 0, 0, 0);
+            applyRigDelta(0, 0, 0, 0, 0, 0, kLidStep, 0, 0, 0);
             return true;
         case 'j':
-            applyRigDelta(0, 0, 0, 0, 0, -kLidStep, 0, 0, 0);
+            applyRigDelta(0, 0, 0, 0, 0, 0, -kLidStep, 0, 0, 0);
             return true;
         case 'i':
-            applyRigDelta(0, 0, 0, 0, 0, 0, kTiltStep, 0, 0);
+            applyRigDelta(0, 0, 0, 0, 0, 0, 0, kTiltStep, 0, 0);
             return true;
         case 'k':
-            applyRigDelta(0, 0, 0, 0, 0, 0, -kTiltStep, 0, 0);
+            applyRigDelta(0, 0, 0, 0, 0, 0, 0, -kTiltStep, 0, 0);
             return true;
         case 'o':
-            applyRigDelta(0, 0, 0, 0, 0, 0, 0, kLidStep, 0);
+            applyRigDelta(0, 0, 0, 0, 0, 0, 0, 0, kLidStep, 0);
             return true;
         case 'l':
-            applyRigDelta(0, 0, 0, 0, 0, 0, 0, -kLidStep, 0);
+            applyRigDelta(0, 0, 0, 0, 0, 0, 0, 0, -kLidStep, 0);
             return true;
         case ',':
-            applyRigDelta(0, 0, 0, 0, 0, 0, 0, 0, kTiltStep);
+            applyRigDelta(0, 0, 0, 0, 0, 0, 0, 0, 0, kTiltStep);
             return true;
         case '.':
-            applyRigDelta(0, 0, 0, 0, 0, 0, 0, 0, -kTiltStep);
+            applyRigDelta(0, 0, 0, 0, 0, 0, 0, 0, 0, -kTiltStep);
             return true;
         case '0':
             for (uint8_t idx = 0; idx < 4; ++idx) {
@@ -393,6 +404,12 @@ bool handleKey(char raw_key, uint32_t now_ms) {
         case 'h':
             holdEyeMood(EyeMood::Happy, F("Happy"));
             return true;
+        case 'o':
+            holdEyeMood(EyeMood::Surprised, F("Surprised"));
+            return true;
+        case 'q':
+            holdEyeMood(EyeMood::Suspicious, F("Suspicious"));
+            return true;
         case 'g':
             holdEyeMood(EyeMood::Angry, F("Angry"));
             return true;
@@ -413,9 +430,6 @@ bool handleKey(char raw_key, uint32_t now_ms) {
             return true;
         case 'y':
             holdEyeMood(EyeMood::Sleepy, F("Sleepy"));
-            return true;
-        case 'q':
-            holdEyeMood(EyeMood::Suspicious, F("Suspicious"));
             return true;
         case 'i':
             g_auto_cycle = false;
@@ -482,6 +496,38 @@ bool needsFrameUpdate() {
     return g_slide != 0;
 }
 
+void applyStartupConfig() {
+    EyeMood def_mood = static_cast<EyeMood>(OledFaceConfig::kDefaultMoodIdx);
+    switch (OledFaceConfig::kStartupMode) {
+        case StartupMode::SlideDemo:
+            g_auto_cycle = true;
+            g_slide = 0;
+            g_rig.setMood(EyeMood::Auto);
+            printNormalMenu();
+            break;
+        case StartupMode::HoldMood:
+            g_auto_cycle = false;
+            g_slide = kEyesSlide;
+            g_rig.setMood(def_mood);
+            printNormalMenu();
+            break;
+        case StartupMode::RigStudio:
+            g_auto_cycle = false;
+            g_slide = kEyesSlide;
+            g_rig.setMood(def_mood);
+            g_rig.setManualMode(true);
+            printRigMenu();
+            break;
+        case StartupMode::EyesAuto:
+        default:
+            g_auto_cycle = false;
+            g_slide = kEyesSlide;
+            g_rig.setMood(EyeMood::Auto);
+            printNormalMenu();
+            break;
+    }
+}
+
 }  // namespace
 
 void setup() {
@@ -510,7 +556,12 @@ void setup() {
 
     Serial.print(F("[OK] SSD1306 initialized at 0x"));
     Serial.println(oled_addr, HEX);
-    printNormalMenu();
+    Serial.println(
+        OledFaceConfig::kShowPupils
+            ? F("[CFG] Style: Rectangular eyes WITH pupils")
+            : F("[CFG] Style: Rectangular eyes NO pupils (screen-shift gaze)")
+    );
+    applyStartupConfig();
 
     g_slide_ms = millis();
     g_frame_ms = g_slide_ms;
@@ -526,7 +577,7 @@ void loop() {
     uint32_t now_ms = millis();
     handleSerial(now_ms);
 
-    if (!g_rig.isManual() && g_auto_cycle && (now_ms - g_slide_ms >= kSlideMs)) {
+    if (!g_rig.isManual() && g_auto_cycle && (now_ms - g_slide_ms >= OledFaceConfig::kSlideMs)) {
         g_slide_ms = now_ms;
         g_slide = (g_slide + 1) % kSlideCount;
         g_frame = 0;
@@ -536,7 +587,7 @@ void loop() {
         return;
     }
 
-    if (needsFrameUpdate() && (now_ms - g_frame_ms >= kFrameMs)) {
+    if (needsFrameUpdate() && (now_ms - g_frame_ms >= OledFaceConfig::kFrameMs)) {
         g_frame_ms = now_ms;
         renderSlide(now_ms);
     }

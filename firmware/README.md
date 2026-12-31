@@ -1,6 +1,8 @@
 # Spider Quadruped — Firmware & Bench Bring-Up Guide
 
 PlatformIO firmware workspace for the 12-DoF Quadruped Spider Robot.
+For a full, course-style deep dive into PlatformIO, `platformio.ini`, every class (`FaceRig`, `LegKinematics`, `GaitEngine`, `DisplayDriver`, `ServoDriver`, `I2cScanner`), the YAML code-gen pipeline, and Adafruit libraries, see **[`docs/README.md`](./docs/README.md)**.
+
 Currently configured with two standalone **Arduino UNO** bring-up environments before moving to the ESP32:
 * **`env:uno_servo_test`** *(default)* — PCA9685 12-servo calibration CLI, YAML mechanical limits, live `↑`/`↓` `1 µs` nudging, and 4-beat crawl demo gait.
 * **`env:uno_oled_test`** — 0.96" I2C OLED (`SSD1306`) bring-up and 4-eye parametric anime face rig.
@@ -11,16 +13,19 @@ Currently configured with two standalone **Arduino UNO** bring-up environments b
 
 ```text
 config/
+├── oled_face.yaml                   # Single source of truth for OLED eye geometry, startup mode & mood presets
 └── servo_calibration.yaml           # Single source of truth for per-joint channels, limits & neutral_us
 
 firmware/
 ├── platformio.ini                   # Build environments (uno_servo_test, uno_oled_test) & lib_deps
 ├── README.md                        # This guide
 ├── scripts/
-│   └── gen_servo_calibration.py     # PlatformIO pre-build hook: YAML -> ServoCalibration.hpp
+│   ├── gen_oled_config.py           # PlatformIO pre-build hook: oled_face.yaml -> OledFaceConfig.hpp
+│   └── gen_servo_calibration.py     # PlatformIO pre-build hook: servo_calibration.yaml -> ServoCalibration.hpp
 ├── include/
 │   ├── config/
 │   │   ├── HardwareCfg.hpp          # Baud rate, 400 kHz I2C clock, OLED & PCA9685 constants
+│   │   ├── OledFaceConfig.hpp       # Auto-generated from config/oled_face.yaml (do not edit)
 │   │   └── ServoCalibration.hpp     # Auto-generated from config/servo_calibration.yaml (do not edit)
 │   ├── core/FaceRig.hpp             # Hardware-free 4-eye parametric rig API
 │   ├── drivers/
@@ -105,16 +110,17 @@ Every preset uses the same `FaceState` parametric rig and smoothly eases (`~0.35
 
 | Key | Emotion | Visual Description |
 | :---: | :--- | :--- |
-| **`n`** | **Neutral** | Wide open anime ovals, centered pupils, double catchlights |
-| **`h`** | **Happy** | Larger uplifted pupils + gentle lower-lid lift (pupils stay fully visible) |
-| **`g`** | **Angry** | Sharp inward-slanted `\ /` upper eyelids + narrowed pupils |
-| **`s`** | **Sad** | Outward-drooping `/ \` upper eyelids + downward gaze + bright catchlight |
-| **`u`** | **Confused** | Asymmetric `o_O`: left pair half-lidded with small pupils, right pair wide with large pupils |
-| **`x`** | **Excited** | Animated vertical bounce + pulsing 4-point star sparkles (`✦`) inside pupils |
-| **`z`** | **Crazy** | Animated mismatched googly pupils orbiting in opposite directions |
-| **`f`** | **Focused** | Flat lowered upper eyelids + slight lower-lid squint |
-| **`y`** | **Sleepy** | Heavy drooping upper lids (`78%`), slight outward drowsy slant, low relaxed eyes |
-| **`q`** | **Suspicious** | Narrow top+bottom squint + skeptical asymmetric brow + side-eye gaze |
+| **`n`** | **Neutral** | Crisp rounded-rectangle eyes (`100%` height) |
+| **`h`** | **Happy** | Slightly taller eyes + gentle lower-lid lift |
+| **`o`** | **Surprised** | Stretched tall rounded rectangles (`138%` height) |
+| **`q`** | **Suspicious** | Squashed narrow rounded rectangles (`46%` height) + subtle brow + side-eye |
+| **`g`** | **Angry** | Sharp inward-slanted `\ /` top edge |
+| **`s`** | **Sad** | Outward-drooping `/ \` top edge + downward gaze |
+| **`u`** | **Confused** | Asymmetric `o_O`: left pair shorter (`62%`), right pair taller (`122%`) |
+| **`x`** | **Excited** | Animated vertical bounce + taller eyes (`118%`) |
+| **`z`** | **Crazy** | Animated mismatched heights + opposite-direction orbit |
+| **`f`** | **Focused** | Narrowed rectangular eyes (`60%` height) |
+| **`y`** | **Sleepy** | Heavy squashed rectangles (`30%` height) + outward drowsy slant |
 
 ### Independent Gaze (Works on Top of Any Emotion)
 Press any emotion key first, then steer the pupils independently—for example, **`g` then `j` `j`** = *Angry looking left*, or **`h` then `l` `l` `i`** = *Happy looking up-right*:
@@ -150,8 +156,9 @@ Press **`m`** from Normal Mode to freeze the current expression into an editable
 ### Live Parameter Controls (Applies to Selected Eye(s))
 | Group | Keys | Effect | Step |
 | :--- | :---: | :--- | :---: |
-| **Eye Move** | **`t`** / **`g`** / **`f`** / **`h`** | Shift whole eye Up / Down / Left / Right (collision-free) | `±35` |
-| **Eye Center** | **`r`** | Re-center whole eye position `(0, 0)` | — |
+| **Eye Move** | **`t`** / **`g`** / **`f`** / **`h`** | Shift whole eye Up / Down / Left / Right | `±30` |
+| **Eye Height** | **`[`** / **`]`** | Shrink / grow eye rectangle height (`15..145%`, keeps rounded corners) | `±10` |
+| **Eye Reset** | **`r`** | Re-center eye position `(0, 0)` and height (`100%`) | — |
 | **Sparkle** | **`v`** | Cycle catchlight style (`0` normal → `30` bright → `100` `+` star bloom) | — |
 | **Pupil Move** | **`w`** / **`s`** / **`a`** / **`d`** | Move pupil Up / Down / Left / Right | `±30` |
 | **Pupil Center** | **`c`** | Re-center pupil to `(0, 0)` | — |
@@ -167,13 +174,20 @@ Press **`m`** from Normal Mode to freeze the current expression into an editable
 
 ---
 
-## 7. Parametric Rig Reference & Saving New Presets
+## 7. Pre-Build YAML Configuration & Parametric Rig Reference
 
-Every eye is defined by 10 fixed-point (`int8_t` / `uint8_t`) parameters in `EyeState` ([FaceRig.hpp](include/core/FaceRig.hpp)):
+Edit [`config/oled_face.yaml`](../config/oled_face.yaml) before flashing—PlatformIO automatically runs `scripts/gen_oled_config.py` to regenerate `OledFaceConfig.hpp`:
+* **`startup.mode`:** `eyes_auto` | `slide_demo` | `hold_mood` | `rig_studio`
+* **`startup.default_mood`:** Initial mood when `mode: hold_mood` or `rig_studio`
+* **`startup.show_pupils`:** `false` = solid rounded rectangles with whole-face screen-shift gaze + perspective height boost; `true` = rectangular eyes with pupils & catchlights inside
+* **`geometry` & `moods`:** Tune rectangle `w`, `h`, corner radius `r`, gaze travel (`px`), perspective %, easing divisor, and every mood preset without editing C++.
+
+Every eye is defined by 11 fixed-point (`int8_t` / `uint8_t`) parameters in `EyeState` ([FaceRig.hpp](include/core/FaceRig.hpp)):
 
 | Field | Range | Default | Notes |
 | :--- | :---: | :---: | :--- |
-| `eye_dx`, `eye_dy` | `-100 .. +100` | `0` | Whole-eye shift clamped to collision-free safe zones (`±3 px` X, `±7..10 px` Y) |
+| `eye_dx`, `eye_dy` | `-100 .. +100` | `0` | Whole-eye shift (clamped safely inside `128×64`) |
+| `height_scale` | `15 .. 145` | `100` | Rectangle height % (Surprised `138`, Suspicious `46`, Sleepy `30`; preserves rounded corners) |
 | `pupil_x`, `pupil_y` | `-100 .. +100` | `0` | Unit-disk clamped & scaled to `(half_size - pupil_r - 2 px)` so pupils never exit the eye |
 | `pupil_scale` | `15 .. 65` | `30` | Pupil radius as a % of eye width |
 | `top_close` | `0 .. 100` | `0` | `0` = open, `100` = closed to midline |
@@ -187,11 +201,11 @@ Every eye is defined by 10 fixed-point (`int8_t` / `uint8_t`) parameters in `Eye
 2. Sculpt the expression using `1`–`7` + the eye/pupil/eyelid keys until it looks great on the OLED.
 3. Press **`p`** to print the exact `FaceState` numbers to the Serial Monitor:
    ```text
-   --- FaceState (edx, edy, px, py, scale, topC, topT, botC, botT, spk) ---
-     Eye 1: {0, 0, 0, -15, 37, 0, 0, 25, 0, 1}
+   --- FaceState (edx, edy, h, px, py, scale, topC, topT, botC, botT, spk) ---
+     Eye 1: {0, -15, 108, 0, -15, 38, 0, 0, 22, 0, 30}
      ...
    ```
-4. Add a new `EyeMood` entry in [FaceRig.hpp](include/core/FaceRig.hpp) and paste those numbers into `FaceRig::buildMoodFace()` in [FaceRig.cpp](src/core/FaceRig.cpp).
+4. Paste your tuned values directly into [`config/oled_face.yaml`](../config/oled_face.yaml) under `moods:` and rebuild.
 
 ---
 

@@ -2,32 +2,37 @@
 
 #include <stdint.h>
 
+#include "config/OledFaceConfig.hpp"
+
+// Order of moods >= 1 matches MOOD_KEYS in scripts/gen_oled_config.py.
 enum class EyeMood : uint8_t {
-    Auto,
-    Neutral,
-    Happy,
-    Angry,
-    Sad,
-    Confused,
-    Excited,
-    Crazy,
-    Focused,
-    Sleepy,
-    Suspicious,
+    Auto = 0,
+    Neutral = 1,
+    Happy = 2,
+    Surprised = 3,
+    Suspicious = 4,
+    Angry = 5,
+    Sad = 6,
+    Confused = 7,
+    Excited = 8,
+    Crazy = 9,
+    Focused = 10,
+    Sleepy = 11,
 };
 
-// Pure parametric eye rig (10 bytes/eye, fixed-point percentages, hardware-free).
+// Pure parametric eye rig (11 bytes/eye, fixed-point percentages, hardware-free).
 struct EyeState {
-    int8_t eye_dx = 0;         // -100..+100 (% of collision-free X shift)
-    int8_t eye_dy = 0;         // -100..+100 (% of collision-free Y shift)
-    int8_t pupil_x = 0;        // -100 (left) .. +100 (right)
-    int8_t pupil_y = 0;        // -100 (up)   .. +100 (down)
-    uint8_t pupil_scale = 30;  //   15 .. 65  (% of eye width)
-    uint8_t top_close = 0;     //    0 .. 100 (% to midline)
-    int8_t top_tilt = 0;       // -100 (outward / \) .. +100 (inward \ /)
-    uint8_t bot_close = 0;     //    0 .. 100 (% to midline)
-    int8_t bot_tilt = 0;       // -100 .. +100
-    uint8_t sparkle = 0;       //    0..100 (0 normal, 30 bright, 40..100 '+' star bloom)
+    int8_t eye_dx = 0;          // -100..+100 (% of horizontal shift)
+    int8_t eye_dy = 0;          // -100..+100 (% of vertical shift)
+    uint8_t height_scale = 100; //   15..145  (% of base rectangle height)
+    int8_t pupil_x = 0;         // -100..+100 (used when kShowPupils == true)
+    int8_t pupil_y = 0;         // -100..+100
+    uint8_t pupil_scale = 30;   //   15..65   (% of eye width)
+    uint8_t top_close = 0;      //    0..100  (% to midline)
+    int8_t top_tilt = 0;        // -100 (outward / \) .. +100 (inward \ /)
+    uint8_t bot_close = 0;      //    0..100  (% to midline)
+    int8_t bot_tilt = 0;        // -100..+100
+    uint8_t sparkle = 0;        //    0..100  (0 normal, 30 bright, 40..100 '+' star)
 };
 
 struct FaceState {
